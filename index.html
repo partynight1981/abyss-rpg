@@ -16,8 +16,11 @@
     </header>
     <section class="panel" aria-labelledby="status-title">
       <h2 id="status-title">冒険者</h2>
-      <p>Lv. 1　HP <span id="hp">30</span> / 30</p>
-      <p>探索記録：まだ記録はありません。</p>
+      <p>Lv. <span id="level">1</span>　HP <span id="hp">30</span> / 30</p>
+      <div class="meter" role="group" aria-label="体力">
+        <div id="hp-meter" class="meter-fill"></div>
+      </div>
+      <p id="progress">EXP 0/10　薬草 1　探索 0/5歩</p>
     </section>
     <section class="panel" aria-labelledby="field-title">
       <h2 id="field-title">フィールドレポート</h2>
