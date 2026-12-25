@@ -1,0 +1,38 @@
+:root {
+  color-scheme: dark;
+  --bg: #101812;
+  --panel: #1a2920;
+  --panel-border: #385342;
+  --text: #e8eee6;
+  --muted: #a8b9aa;
+  --accent: #b6d68a;
+  --accent-dark: #263d2b;
+  --danger: #e49a83;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top, #263d2b 0%, var(--bg) 58%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  line-height: 1.65;
+}
+.game { width: min(100% - 28px, 560px); margin: 0 auto; padding: 28px 0 calc(32px + env(safe-area-inset-bottom)); }
+.game-header { padding: 18px 4px 22px; text-align: center; }
+.eyebrow { margin: 0; color: var(--accent); font-size: .72rem; letter-spacing: .24em; }
+h1 { margin: 4px 0 0; font-size: clamp(2rem, 9vw, 3rem); letter-spacing: .08em; }
+.game-header p:last-child { margin: 0; color: var(--muted); }
+.panel { margin: 14px 0; padding: 18px; background: rgba(26, 41, 32, .94); border: 1px solid var(--panel-border); border-radius: 16px; box-shadow: 0 12px 30px #0003; }
+h2 { margin: 0 0 10px; color: var(--accent); font-size: 1rem; }
+.panel p { margin: 6px 0; }
+#message { min-height: 3.3em; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+button { min-height: 48px; border: 1px solid #78945f; border-radius: 12px; padding: 10px 14px; background: var(--accent-dark); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+button:active { transform: translateY(1px); filter: brightness(1.2); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#rest { border-color: #607b83; background: #23363a; }
+.log { display: flex; flex-direction: column-reverse; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.log li { padding: 10px 13px; border-left: 3px solid #718b5a; border-radius: 4px 10px 10px 4px; background: #17231b; color: var(--muted); font-size: .9rem; }
+.log li:first-child { color: var(--text); }
+@media (prefers-reduced-motion: no-preference) { button { transition: transform .12s ease, filter .12s ease; } }
