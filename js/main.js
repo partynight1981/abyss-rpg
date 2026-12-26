@@ -10,7 +10,8 @@
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
     branchCleared: {}, statusEffects: [],
-    equipment: { weapon: null, armor: null, accessory: null }
+    equipment: { weapon: null, armor: null, accessory: null },
+    inventory: ["wooden_sword", "cloth_armor"]
   };
 
   function loadState() {
@@ -23,6 +24,7 @@
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
       if (!Array.isArray(s.statusEffects)) s.statusEffects = [];
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
+      if (!Array.isArray(s.inventory)) s.inventory = ["wooden_sword", "cloth_armor"];
       if (!hadScreenMode && s.terminalInspected) s.screenMode = "intermission";
       if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
@@ -71,6 +73,54 @@
       state.hp = MAX_HP;
       addLog("レベルアップ！ Lv." + state.level + " になった。HPが全回復した。");
     }
+  }
+
+  const equipmentCatalog = {
+    wooden_sword: { name: "木の剣", slot: "weapon", attack: 2, defense: 0, maxHp: 0, description: "扱いやすい小さな剣。攻撃+2。" },
+    cloth_armor: { name: "旅人の服", slot: "armor", attack: 0, defense: 1, maxHp: 0, description: "軽い布の服。防御+1。" },
+    herb_charm: { name: "薬草のお守り", slot: "accessory", attack: 0, defense: 0, maxHp: 3, description: "薬草の香りがするお守り。最大HP+3。" }
+  };
+
+  function getEquipmentStats() {
+    const stats = { attack: 0, defense: 0, maxHp: MAX_HP };
+    for (const id of Object.values(state.equipment)) {
+      const item = equipmentCatalog[id];
+      if (!item) continue;
+      stats.attack += item.attack;
+      stats.defense += item.defense;
+      stats.maxHp += item.maxHp;
+    }
+    return stats;
+  }
+
+  function equipItem(id) {
+    const item = equipmentCatalog[id];
+    if (!item || !state.inventory.includes(id)) return;
+    const oldId = state.equipment[item.slot];
+    state.equipment[item.slot] = id;
+    if (oldId && !state.inventory.includes(oldId)) state.inventory.push(oldId);
+    state.inventory = state.inventory.filter(itemId => itemId !== id);
+    const stats = getEquipmentStats();
+    state.hp = Math.min(state.hp, stats.maxHp);
+    itemMessage.textContent = item.name + "を装備した。";
+    addLog(item.name + "を装備した。");
+    save();
+    render();
+    itemPanel.hidden = false;
+    renderItemPanel();
+  }
+
+  function unequipSlot(slot) {
+    const id = state.equipment[slot];
+    if (!id) return;
+    state.equipment[slot] = null;
+    if (!state.inventory.includes(id)) state.inventory.push(id);
+    itemMessage.textContent = equipmentCatalog[id]?.name + "を外した。";
+    addLog(equipmentCatalog[id]?.name + "を外した。");
+    save();
+    render();
+    itemPanel.hidden = false;
+    renderItemPanel();
   }
 
   const branches = {
@@ -147,17 +197,20 @@
 
   function renderItemPanel() {
     itemList.replaceChildren();
+    const stats = getEquipmentStats();
 
     const statusSection = document.createElement("section");
     statusSection.className = "item-section";
     const statusTitle = document.createElement("h4");
-    statusTitle.textContent = "状態";
+    statusTitle.textContent = "状態・能力";
     statusSection.append(statusTitle);
     const statusText = document.createElement("p");
     statusText.textContent = state.statusEffects.length
       ? "状態異常：" + state.statusEffects.join("、")
       : "現在、状態異常はない。";
-    statusSection.append(statusText);
+    const statText = document.createElement("p");
+    statText.textContent = "攻撃 " + stats.attack + "　防御 " + stats.defense + "　最大HP " + stats.maxHp;
+    statusSection.append(statusText, statText);
     itemList.append(statusSection);
 
     const consumableSection = document.createElement("section");
@@ -171,7 +224,7 @@
       useHerb,
       "HPを10回復する"
     );
-    herbButton.disabled = state.herbs <= 0 || state.hp >= MAX_HP;
+    herbButton.disabled = state.herbs <= 0 || state.hp >= stats.maxHp;
     consumableSection.append(herbButton);
     itemList.append(consumableSection);
 
@@ -180,20 +233,37 @@
     const equipmentTitle = document.createElement("h4");
     equipmentTitle.textContent = "装備";
     equipmentSection.append(equipmentTitle);
-    const slots = [
-      ["weapon", "武器"], ["armor", "防具"], ["accessory", "装飾品"]
-    ];
+    const slots = [["weapon", "武器"], ["armor", "防具"], ["accessory", "装飾品"]];
     for (const [key, label] of slots) {
+      const id = state.equipment[key];
+      const item = id ? equipmentCatalog[id] : null;
       const row = document.createElement("p");
-      const equipped = state.equipment[key];
       row.className = "equipment-slot";
-      row.textContent = label + "： " + (equipped || "未装備");
+      row.textContent = label + "：" + (item ? item.name : "未装備");
       equipmentSection.append(row);
+      if (item) {
+        const removeButton = makeButton("外す", "item-button equipment-action", () => unequipSlot(key));
+        equipmentSection.append(removeButton);
+      }
     }
-    const equipmentNote = document.createElement("p");
-    equipmentNote.className = "equipment-note";
-    equipmentNote.textContent = "装備品を入手すると、ここから付け替えられるようになる。";
-    equipmentSection.append(equipmentNote);
+    const inventoryTitle = document.createElement("h4");
+    inventoryTitle.textContent = "所持装備";
+    equipmentSection.append(inventoryTitle);
+    const available = state.inventory.filter(id => equipmentCatalog[id]);
+    if (!available.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "装備できるアイテムを持っていない。";
+      equipmentSection.append(empty);
+    }
+    for (const id of available) {
+      const item = equipmentCatalog[id];
+      equipmentSection.append(makeButton(
+        item.name,
+        "item-button equipment-action",
+        () => equipItem(id),
+        item.description
+      ));
+    }
     itemList.append(equipmentSection);
   }
 
@@ -201,7 +271,7 @@
     if (state.herbs <= 0 || state.hp >= MAX_HP) return;
     state.herbs -= 1;
     const before = state.hp;
-    state.hp = Math.min(MAX_HP, state.hp + 10);
+    state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
     itemMessage.textContent = "薬草を使った。HPが " + (state.hp - before) + " 回復した。";
     addLog("薬草を1個使い、HPが " + (state.hp - before) + " 回復した。");
     save();
@@ -223,7 +293,8 @@
     const hpRate = Math.max(0, Math.min(100, state.hp / MAX_HP * 100));
     hpMeterEl.style.width = hpRate + "%";
     hpMeterEl.classList.toggle("low", hpRate <= 30);
-    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs;
+    const equipmentStats = getEquipmentStats();
+    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　攻撃 " + equipmentStats.attack + "　防御 " + equipmentStats.defense;
     const inField = state.screenMode === "field";
     fieldPanel.hidden = !inField;
     intermissionEl.hidden = inField;
@@ -234,7 +305,7 @@
       exploreButton.textContent = state.defeated && !state.terminalInspected ? "端末を調べる" : "進む";
       exploreButton.disabled = state.hp <= 0;
       restButton.textContent = "休息する";
-      restButton.disabled = state.hp >= MAX_HP;
+      restButton.disabled = state.hp >= getEquipmentStats().maxHp;
       returnButton.hidden = !state.terminalInspected;
       itemsButton.hidden = !state.terminalInspected;
       returnButton.disabled = false;
@@ -320,7 +391,8 @@
       messageEl.textContent = "道端に薬草が群生していた。";
       addLog("薬草を " + found + " 個採取した。");
     } else if (roll < 0.63) {
-      const damage = 2 + Math.floor(Math.random() * 5);
+      const rawDamage = 2 + Math.floor(Math.random() * 5);
+      const damage = Math.max(1, rawDamage - getEquipmentStats().defense);
       state.hp = Math.max(0, state.hp - damage);
       gainExp(5);
       state.victories += 1;
