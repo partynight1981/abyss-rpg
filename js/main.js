@@ -759,8 +759,8 @@
     render();
   }
 
-  function startBattle(name, hp, statusAttacks = [], attackMin = 2, attackMax = 4) {
-    state.battle = { name, hp, maxHp: hp, statusAttacks, attackMin, attackMax };
+  function startBattle(name, hp, statusAttacks = [], attackMin = 2, attackMax = 4, options = {}) {
+    state.battle = { name, hp, maxHp: hp, statusAttacks, attackMin, attackMax, ...options };
     battleMessageEl.textContent = name + "が立ちはだかった！どう戦う？";
     messageEl.textContent = "敵と遭遇した。攻撃方法を選ぼう。";
     addLog(name + "が現れた！");
@@ -860,18 +860,20 @@
     if (!state.battle || state.screenMode !== "field" || hasStatusEffect("incapacitated") || hasStatusEffect("death")) {
       save(); render(); return;
     }
-    const minDamage = Number.isFinite(state.battle.attackMin) ? state.battle.attackMin : 2;
-    const maxDamage = Number.isFinite(state.battle.attackMax) ? state.battle.attackMax : 4;
-    const raw = minDamage + Math.floor(Math.random() * (maxDamage - minDamage + 1));
-    const damage = Math.max(1, raw - getEquipmentStats().defense);
-    state.hp = Math.max(0, state.hp - damage);
-    addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
-    if (state.hp <= 0) {
-      becomeIncapacitated();
-      battleMessageEl.textContent = "主人公は戦闘不能になった。気付け薬を使えば復帰できる。";
-      return;
+    if (!state.battle.contactSpores) {
+      const minDamage = Number.isFinite(state.battle.attackMin) ? state.battle.attackMin : 2;
+      const maxDamage = Number.isFinite(state.battle.attackMax) ? state.battle.attackMax : 4;
+      const raw = minDamage + Math.floor(Math.random() * (maxDamage - minDamage + 1));
+      const damage = Math.max(1, raw - getEquipmentStats().defense);
+      state.hp = Math.max(0, state.hp - damage);
+      addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
+      if (state.hp <= 0) {
+        becomeIncapacitated();
+        battleMessageEl.textContent = "主人公は戦闘不能になった。気付け薬を使えば復帰できる。";
+        return;
+      }
+      applyEnemyStatusEffects();
     }
-    applyEnemyStatusEffects();
     save(); render();
   }
 
@@ -887,17 +889,31 @@
     render();
   }
 
-  function attackEnemy(damage, actionName) {
+  function attackEnemy(damage, actionName, onHit) {
     if (!state.battle) return;
     const enemy = state.battle;
     enemy.hp = Math.max(0, enemy.hp - damage);
     battleMessageEl.textContent = actionName + "！ " + enemy.name + "に" + damage + "ダメージ。";
     addLog(actionName + "。敵に" + damage + "ダメージ。");
+    if (typeof onHit === "function") onHit(enemy);
     if (enemy.hp <= 0) {
       finishBattle();
       return;
     }
     enemyTurn();
+  }
+
+  function releaseMushroomSpores(enemy) {
+    if (!enemy.contactSpores || Math.random() >= 0.35) return;
+    const effects = [
+      { id: "poison", duration: 2 },
+      { id: "paralysis", duration: 2 },
+      { id: "sleep", duration: 1 }
+    ];
+    const effect = effects[Math.floor(Math.random() * effects.length)];
+    battleMessageEl.textContent += " 胞子が舞い、" + statusCatalog[effect.id].name + "を受けた！";
+    addLog("胞子キノコの胞子を浴びた。");
+    applyStatusEffect(effect.id, effect.duration);
   }
 
   function useHerbInBattle() {
@@ -920,7 +936,7 @@
     state.proficiencies.unarmed += 1;
     addLog("格闘技の熟練度 +" + 1 + "。");
     const damage = 2 + Math.floor(state.proficiencies.unarmed / 4) + getEquipmentStats().attack;
-    attackEnemy(damage, "素手で攻撃");
+    attackEnemy(damage, "素手で攻撃", releaseMushroomSpores);
     if (state.battle) {
       battleMessageEl.textContent += " 格闘技の熟練度が上がった。";
       save();
@@ -976,10 +992,7 @@
       messageEl.textContent = "岩の隙間に、洞窟の湿気で育った薬草が生えている。";
       addLog("薬草を1個採取した。");
     } else if (state.currentBranch === "spore" && roll < 0.42) {
-      startBattle("胞子ネズミ", 12, [
-        { id: "poison", chance: 0.28, duration: 3 },
-        { id: "sleep", chance: 0.16, duration: 2 }
-      ], 2, 3);
+      startBattle("胞子キノコ", 8, [], 0, 0, { contactSpores: true });
       return;
     } else if (state.currentBranch === "spore" && roll < 0.58) {
       startBattle("洞窟ヒル", 15, [
