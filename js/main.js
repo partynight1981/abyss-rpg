@@ -156,9 +156,9 @@
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
       exploreButton.textContent = state.defeated && !state.terminalInspected ? "端末を調べる" : "進む";
-      restLabel.textContent = "戻る";
+      restLabel.textContent = state.terminalInspected ? "戻る" : "休息する";
       exploreButton.disabled = state.hp <= 0;
-      restLabel.disabled = !state.terminalInspected;
+      restLabel.disabled = state.terminalInspected ? false : state.hp >= MAX_HP;
     } else {
       renderIntermission();
     }
@@ -287,8 +287,19 @@
     render();
   }
 
+  function restOrReturn() {
+    if (state.terminalInspected) { returnBack(); return; }
+    const before = state.hp;
+    state.hp = Math.min(MAX_HP, state.hp + 10);
+    if (state.hp === before) return;
+    messageEl.textContent = "安全そうな木陰でひと休みした。";
+    addLog("休息してHPが " + (state.hp - before) + " 回復した。");
+    save();
+    render();
+  }
+
   exploreButton.addEventListener("click", exploreForward);
-  restButton.addEventListener("click", returnBack);
+  restButton.addEventListener("click", restOrReturn);
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
   if (state.screenMode === "field" && state.terminalInspected) {
     state.screenMode = "intermission";
