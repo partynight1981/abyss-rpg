@@ -7,7 +7,7 @@
     hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
     victories: 0, defeated: false, terminalInspected: false, battle: null,
     revivalItems: 1, antidotes: 0, petrificationCures: 0,
-    trailDiscovered: false, mistyGroveEntered: false,
+    trailDiscovered: false, mistyGroveEntered: false, sporeCaveDiscovered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
     branchCleared: {}, statusEffects: [],
@@ -65,6 +65,9 @@
       if (!hadScreenMode && s.terminalInspected) s.screenMode = "intermission";
       if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
+      }
+      if (s.sporeCaveDiscovered && !s.discoveredBranches.includes("spore")) {
+        s.discoveredBranches.push("spore");
       }
       return s;
     } catch {
@@ -337,7 +340,8 @@
 
   const branches = {
     start: { name: "始まりの樹海", description: "見知らぬ樹海。冒険の始まりの場所。", depth: 12 },
-    misty: { name: "凪の密林", description: "霧の立ちこめる密林。薬草の香りが漂う。", depth: 18 }
+    misty: { name: "凪の密林", description: "霧の立ちこめる密林。薬草の香りが漂う。", depth: 18 },
+    spore: { name: "胞子の洞窟", description: "湿った岩肌に、淡く光る胞子が漂う洞窟。", depth: 16 }
   };
 
   function showIntermission(message) {
@@ -354,6 +358,14 @@
     state.discoveredBranches.push("misty");
     addLog("新しい支流を発見した：凪の密林。");
     showIntermission("端末の裏側に古いケーブルが伸びていた。その先に続く獣道を発見した。");
+  }
+
+  function discoverSporeCave() {
+    if (state.sporeCaveDiscovered) return;
+    state.sporeCaveDiscovered = true;
+    if (!state.discoveredBranches.includes("spore")) state.discoveredBranches.push("spore");
+    addLog("新しい支流を発見した：胞子の洞窟。");
+    showIntermission("密林の奥で、岩壁の裂け目を見つけた。奥から冷たい風と、淡く光る胞子が流れてくる。");
   }
 
   function makeButton(label, className, onClick, description) {
@@ -711,7 +723,9 @@
     state.screenMode = "field";
     messageEl.textContent = id === "start"
       ? "見慣れた樹海へ戻ってきた。周囲を警戒しながら進もう。"
-      : "霧の立ちこめる密林へ足を踏み入れた。湿った土の匂いが漂っている。";
+      : id === "misty"
+        ? "霧の立ちこめる密林へ足を踏み入れた。湿った土の匂いが漂っている。"
+        : "洞窟の中はひんやりとしている。淡く光る胞子が、ゆっくりと宙を漂っている。";
     addLog(branches[id].name + "の探索を開始した。");
     save();
     render();
@@ -953,7 +967,27 @@
     const step = 1 + Math.floor(Math.random() * 2);
     state.explorationDistance += step;
     const roll = Math.random();
-    if (roll < 0.28) {
+    if (state.currentBranch === "misty" && !state.sporeCaveDiscovered && state.explorationDistance >= 7 && roll < 0.16) {
+      discoverSporeCave();
+      return;
+    } else if (state.currentBranch === "spore" && roll < 0.24) {
+      const found = 1;
+      state.herbs += found;
+      messageEl.textContent = "岩の隙間に、洞窟の湿気で育った薬草が生えている。";
+      addLog("薬草を1個採取した。");
+    } else if (state.currentBranch === "spore" && roll < 0.42) {
+      startBattle("胞子ネズミ", 12, [
+        { id: "poison", chance: 0.28, duration: 3 },
+        { id: "sleep", chance: 0.16, duration: 2 }
+      ], 2, 3);
+      return;
+    } else if (state.currentBranch === "spore" && roll < 0.58) {
+      startBattle("洞窟ヒル", 15, [
+        { id: "poison", chance: 0.24, duration: 3 },
+        { id: "paralysis", chance: 0.18, duration: 2 }
+      ], 2, 3);
+      return;
+    } else if (roll < 0.28) {
       const found = 1 + Math.floor(Math.random() * 2);
       state.herbs += found;
       messageEl.textContent = "道端に薬草が群生していた。";
@@ -965,7 +999,7 @@
       addLog("石を " + found + " 個拾った。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       if (state.currentBranch === "misty") {
-        // 胞子の洞窟の確認を優先し、密林の牙獣は弱めの調整にする。
+        // 密林の牙獣は探索テスト用に弱めの設定。
         startBattle("密林の牙獣", 18, [
           { id: "poison", chance: 0.1, duration: 3 },
           { id: "sleep", chance: 0.08, duration: 2 },
