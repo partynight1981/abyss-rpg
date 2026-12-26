@@ -64,15 +64,21 @@
       <p id="enemy-hp">HP 0 / 0</p>
       <p id="battle-message">どう戦う？</p>
       <p id="battle-status" class="view-note">状態：正常</p>
-      <div class="battle-actions">
-        <button id="attack-unarmed" type="button">素手で攻撃</button>
-        <button id="attack-stone" type="button">石を投げる</button>
-        <button id="battle-herb" type="button">薬草を使う</button>
-        <button id="battle-revive" type="button">気付け薬を使う</button>
+      <div id="battle-menu" class="battle-actions">
+        <button id="battle-attack" type="button">攻撃</button>
+        <button id="battle-items" type="button">道具</button>
+        <button id="battle-sp-skills" type="button">SPスキル</button>
+        <button id="battle-magic" type="button">MP魔法</button>
+        <button id="battle-defend" type="button" disabled>防御（将来実装）</button>
+      </div>
+      <div id="battle-choice-panel" class="battle-choice-panel" hidden>
+        <h3 id="battle-choice-title">行動を選択</h3>
+        <div id="battle-choice-list" class="battle-choice-list"></div>
+        <button id="battle-choice-back" class="back-button" type="button">コマンドに戻る</button>
       </div>
     </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=19"></script>
+  <script src="js/main.js?v=20"></script>
 </body>
 </html>
