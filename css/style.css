@@ -104,3 +104,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .equipment-note { margin: 4px 0 !important; padding: 10px; border-left: 2px solid #607b83; background: #1a2920; }
 .item-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
 #close-items { min-height: 40px; padding: 6px 18px; }
+
+
+/* Basic battle panel */
+.battle-panel h3 { margin: 8px 0 2px; color: var(--text); }
+.battle-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.battle-panel #attack-stone { border-color: #8a7954; background: #3a3323; }
