@@ -15,11 +15,12 @@
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+      const hadScreenMode = !!saved && typeof saved.screenMode === "string";
       const s = saved ? { ...initialState, ...saved } : { ...initialState };
       if (!Array.isArray(s.discoveredBranches)) s.discoveredBranches = ["start"];
       if (!s.discoveredBranches.includes("start")) s.discoveredBranches.unshift("start");
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
-      if (s.terminalInspected) s.screenMode = "intermission";
+      if (!hadScreenMode && s.terminalInspected) s.screenMode = "intermission";
       if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
       }
@@ -301,9 +302,6 @@
   exploreButton.addEventListener("click", exploreForward);
   restButton.addEventListener("click", restOrReturn);
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
-  if (state.screenMode === "field" && state.terminalInspected) {
-    state.screenMode = "intermission";
-  }
   render();
   save();
 })();
