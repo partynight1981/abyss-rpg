@@ -7,6 +7,7 @@
     hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
     victories: 0, defeated: false, terminalInspected: false, battle: null,
     companionJoined: false,
+    companion: { hp: 22, maxHp: 22, level: 1, proficiencies: { throwing: 0, medicineUse: 0, alchemy: 0 } },
     revivalItems: 1, antidotes: 0, petrificationCures: 0,
     trailDiscovered: false, mistyGroveEntered: false, sporeCaveDiscovered: false,
     screenMode: "field", currentBranch: "start",
@@ -45,6 +46,14 @@
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!Array.isArray(s.inventory)) s.inventory = [];
       if (typeof s.companionJoined !== "boolean") s.companionJoined = false;
+      if (!s.companion || typeof s.companion !== "object") s.companion = { ...initialState.companion, proficiencies: { ...initialState.companion.proficiencies } };
+      s.companion = { ...initialState.companion, ...s.companion };
+      s.companion.proficiencies = { ...initialState.companion.proficiencies, ...(s.companion.proficiencies || {}) };
+      for (const key of Object.keys(initialState.companion.proficiencies)) {
+        if (!Number.isFinite(s.companion.proficiencies[key])) s.companion.proficiencies[key] = 0;
+      }
+      if (!Number.isFinite(s.companion.hp)) s.companion.hp = s.companion.maxHp;
+      if (!Number.isFinite(s.companion.maxHp)) s.companion.maxHp = initialState.companion.maxHp;
       if (!Number.isFinite(s.stones)) s.stones = 0;
       if (!Number.isFinite(s.revivalItems)) s.revivalItems = 1;
       if (!Number.isFinite(s.antidotes)) s.antidotes = 0;
@@ -102,6 +111,7 @@
   const battleChoiceList = $("battle-choice-list");
   const battleAttackButton = $("battle-attack");
   const battleItemsButton = $("battle-items");
+  const battleSupportButton = $("battle-support");
   const battleChoiceBackButton = $("battle-choice-back");
   let battleChoiceMode = "main";
   const partyGadget = $("party-gadget");
@@ -573,6 +583,7 @@
   function renderView() {
     const titles = {
       adventurer: "主人公の詳細",
+      companion: "薬師見習いの詳細",
       proficiencies: activeProficiency ? activeProficiency.name : "熟練度",
       inventory: "持ち物"
     };
@@ -592,6 +603,26 @@
       return;
     }
     itemPanel.hidden = true;
+
+    if (activeView === "companion") {
+      const section = document.createElement("section");
+      section.className = "detail-section";
+      const heading = document.createElement("h3");
+      heading.textContent = "基本情報";
+      section.append(heading);
+      appendInfoRow(section, "役割", "回復・調合・投擲");
+      appendInfoRow(section, "レベル", "Lv. " + state.companion.level);
+      appendInfoRow(section, "HP", state.companion.hp + " / " + state.companion.maxHp);
+      appendInfoRow(section, "調合", String(state.companion.proficiencies.alchemy));
+      appendInfoRow(section, "薬品利用", String(state.companion.proficiencies.medicineUse));
+      appendInfoRow(section, "投擲", String(state.companion.proficiencies.throwing));
+      viewContent.append(section);
+      const note = document.createElement("p");
+      note.className = "view-note";
+      note.textContent = "現在は支援行動と投擲で戦闘に参加します。敵の攻撃対象は当面主人公です。";
+      viewContent.append(note);
+      return;
+    }
 
     if (activeView === "adventurer") {
       const stats = getEquipmentStats();
@@ -630,6 +661,13 @@
         { name: "格闘技", category: "戦闘", value: state.proficiencies.unarmed },
         { name: "投擲", category: "武器", value: state.proficiencies.throwing }
       ];
+      if (state.companionJoined) {
+        entries.push(
+          { name: "調合", category: "薬師", value: state.companion.proficiencies.alchemy },
+          { name: "薬品利用", category: "薬師", value: state.companion.proficiencies.medicineUse },
+          { name: "投擲（薬師見習い）", category: "薬師", value: state.companion.proficiencies.throwing }
+        );
+      }
       if (activeProficiency) {
         const section = document.createElement("section");
         section.className = "detail-section";
@@ -656,8 +694,9 @@
       }
       const grouped = [
         { title: "戦闘", entries: entries.filter(entry => entry.category === "戦闘") },
-        { title: "武器", entries: entries.filter(entry => entry.category === "武器") }
-      ];
+        { title: "武器", entries: entries.filter(entry => entry.category === "武器") },
+        { title: "薬師", entries: entries.filter(entry => entry.category === "薬師") }
+      ].filter(group => group.entries.length);
       for (const category of grouped) {
         const section = document.createElement("section");
         section.className = "detail-section";
@@ -676,27 +715,38 @@
   }
 
   function renderPartyRoster() {
-    const existing = partyRosterEl.querySelector(".companion-gadget");
+    let card = partyRosterEl.querySelector(".companion-gadget");
     if (!state.companionJoined) {
-      if (existing) existing.remove();
+      if (card) card.remove();
       return;
     }
-    if (existing) return;
-    const card = document.createElement("div");
-    card.className = "party-companion-card companion-gadget";
-    const top = document.createElement("div");
+    if (!card) {
+      card = document.createElement("button");
+      card.type = "button";
+      card.className = "party-companion-card companion-gadget";
+      card.addEventListener("click", () => openView("companion"));
+      partyRosterEl.append(card);
+    }
+    card.replaceChildren();
+    const top = document.createElement("span");
     top.className = "party-card-top";
     const name = document.createElement("strong");
     name.textContent = "薬師見習い";
     const role = document.createElement("span");
     role.className = "party-level";
-    role.textContent = "仲間";
+    role.textContent = "Lv." + state.companion.level;
     top.append(name, role);
-    const description = document.createElement("p");
+    const hp = document.createElement("span");
+    hp.className = "party-hp-line";
+    hp.textContent = "HP " + state.companion.hp + " / " + state.companion.maxHp;
+    const description = document.createElement("span");
     description.className = "party-meta";
-    description.textContent = "回復・調合担当";
-    card.append(top, description);
-    partyRosterEl.append(card);
+    description.textContent = "回復・調合・投擲";
+    const hint = document.createElement("span");
+    hint.className = "party-open-hint";
+    hint.textContent = "詳細を見る ›";
+    card.append(top, hp, description, hint);
+    card.setAttribute("aria-label", "薬師見習いの詳細。HP " + state.companion.hp + " / " + state.companion.maxHp);
   }
 
   function render() {
@@ -805,6 +855,7 @@
     if (battleStatusEl) battleStatusEl.textContent = state.statusEffects.length
       ? "状態：" + state.statusEffects.map(getStatusLabel).join("・")
       : "状態：正常";
+    battleSupportButton.hidden = !state.companionJoined;
     battleMenuEl.hidden = battleChoiceMode !== "main";
     battleChoicePanel.hidden = battleChoiceMode === "main";
     if (battleChoiceMode !== "main") renderBattleChoices();
@@ -829,6 +880,15 @@
     if (battleChoiceMode === "attack") {
       battleChoiceTitle.textContent = "攻撃";
       addBattleChoice("素手で攻撃", "格闘技の熟練度が上がる", incapacitated || dead || petrified, attackUnarmed);
+    } else if (battleChoiceMode === "support") {
+      battleChoiceTitle.textContent = "薬師見習いの行動";
+      const unable = incapacitated || dead || petrified;
+      const healAmount = 8 + Math.floor(state.companion.proficiencies.medicineUse / 3);
+      addBattleChoice("薬師の手当て", "主人公のHPを最大" + healAmount + "回復。薬品利用の熟練度が上がる",
+        unable || state.hp >= getEquipmentStats().maxHp, useCompanionCare);
+      if (state.stones > 0) {
+        addBattleChoice("石を投げる（" + state.stones + "個）", "薬師見習いも投擲できる", unable, attackWithCompanionStone);
+      }
     } else if (battleChoiceMode === "items") {
       battleChoiceTitle.textContent = "使う道具";
       let availableItems = 0;
@@ -994,12 +1054,46 @@
   }
 
   battleAttackButton.addEventListener("click", () => showBattleChoices("attack"));
+  battleSupportButton.addEventListener("click", () => showBattleChoices("support"));
   battleItemsButton.addEventListener("click", () => showBattleChoices("items"));
   battleChoiceBackButton.addEventListener("click", () => showBattleChoices("main"));
+
+  function useCompanionCare() {
+    if (!state.battle || !state.companionJoined || hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification")) return;
+    const before = state.hp;
+    const amount = 8 + Math.floor(state.companion.proficiencies.medicineUse / 3);
+    state.hp = Math.min(getEquipmentStats().maxHp, state.hp + amount);
+    const recovered = state.hp - before;
+    state.companion.proficiencies.medicineUse += 1;
+    battleChoiceMode = "main";
+    battleMessageEl.textContent = "薬師見習いが手当てした。HPが" + recovered + "回復した。";
+    addLog("薬師見習いの手当て。薬品利用の熟練度 +" + 1 + "。");
+    save(); render();
+    enemyTurn();
+  }
+
+  function attackWithCompanionStone() {
+    if (!state.battle || !state.companionJoined || state.stones <= 0 || hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification")) return;
+    state.stones -= 1;
+    state.companion.proficiencies.throwing += 1;
+    const skill = state.companion.proficiencies.throwing;
+    const chance = Math.min(0.9, 0.45 + skill * 0.06);
+    addLog("薬師見習いの投擲熟練度 +" + 1 + "。");
+    if (Math.random() < chance) {
+      const damage = 2 + Math.floor(skill / 5);
+      attackEnemy(damage, "薬師見習いが石を投げた");
+    } else {
+      battleMessageEl.textContent = "薬師見習いの投げた石は外れた。";
+      addLog("薬師見習いの投擲は外れた。");
+      enemyTurn();
+    }
+    if (state.battle) { save(); render(); }
+  }
 
   function meetMedicineApprentice() {
     if (state.companionJoined) return;
     state.companionJoined = true;
+    state.companion = { hp: 22, maxHp: 22, level: 1, proficiencies: { throwing: 0, medicineUse: 0, alchemy: 0 } };
     messageEl.textContent =
       "胞子の漂う岩陰から、場違いなくらい明るい声が聞こえた。日に焼けた肌に派手な髪色の少女が、採取した素材を抱えて顔を出す。\n" +
       "「えっ、冒険者？ やっと人に会えたー！ あたし、モールから素材を集めに来たんだけど、道に迷っちゃってさ。ここ、ひとりだとキツくない？」\n" +
