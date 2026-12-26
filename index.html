@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101812">
   <title>ABYSS RPG</title>
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
   <main class="game">
@@ -27,7 +27,15 @@
       <p id="message">湿った風が、見知らぬ樹海の奥から吹いてくる。</p>
       <div class="actions">
         <button id="explore" type="button">探索する</button>
+        <button id="return" type="button" hidden>戻る</button>
         <button id="rest" type="button">休息する</button>
+        <button id="items" type="button" hidden>道具</button>
+      </div>
+      <div id="item-panel" class="item-panel" hidden>
+        <h3>道具・装備</h3>
+        <p id="item-message">持ち物を確認する。</p>
+        <div id="item-list" class="item-list"></div>
+        <div class="item-footer"><button id="close-items" type="button">閉じる</button></div>
       </div>
     </section>
     <section id="intermission" class="panel intermission" aria-labelledby="intermission-title" hidden>
@@ -39,6 +47,6 @@
     </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=8"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>
