@@ -701,8 +701,8 @@
     render();
   }
 
-  function startBattle(name, hp, statusAttacks = []) {
-    state.battle = { name, hp, maxHp: hp, statusAttacks };
+  function startBattle(name, hp, statusAttacks = [], attackMin = 2, attackMax = 4) {
+    state.battle = { name, hp, maxHp: hp, statusAttacks, attackMin, attackMax };
     battleMessageEl.textContent = name + "が立ちはだかった！どう戦う？";
     messageEl.textContent = "敵と遭遇した。攻撃方法を選ぼう。";
     addLog(name + "が現れた！");
@@ -730,7 +730,9 @@
     if (hasStatusEffect("incapacitated") || hasStatusEffect("death")) {
       save(); render(); return;
     }
-    const raw = 2 + Math.floor(Math.random() * 3);
+    const minDamage = Number.isFinite(state.battle.attackMin) ? state.battle.attackMin : 2;
+    const maxDamage = Number.isFinite(state.battle.attackMax) ? state.battle.attackMax : 4;
+    const raw = minDamage + Math.floor(Math.random() * (maxDamage - minDamage + 1));
     const damage = Math.max(1, raw - getEquipmentStats().defense);
     state.hp = Math.max(0, state.hp - damage);
     addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
@@ -837,7 +839,8 @@
       addLog("石を " + found + " 個拾った。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       if (state.currentBranch === "misty") {
-        startBattle("密林の牙獣", 12, [{ id: "poison", chance: 0.25, duration: 3 }]);
+        // 動作確認用の一時的な強敵設定。状態異常・戦闘不能の確認後に通常値へ戻す。
+        startBattle("密林の牙獣（試験強化）", 40, [{ id: "poison", chance: 0.25, duration: 3 }], 9, 13);
       } else {
         startBattle("樹海の小獣", 9);
       }
