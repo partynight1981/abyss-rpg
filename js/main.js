@@ -70,7 +70,7 @@
     while (state.exp >= state.level * 10) {
       state.exp -= state.level * 10;
       state.level += 1;
-      state.hp = MAX_HP;
+      state.hp = getEquipmentStats().maxHp;
       addLog("レベルアップ！ Lv." + state.level + " になった。HPが全回復した。");
     }
   }
@@ -288,9 +288,9 @@
   }
 
   function render() {
-    hpEl.textContent = String(state.hp);
+    hpEl.textContent = String(state.hp) + " / " + getEquipmentStats().maxHp;
     levelEl.textContent = String(state.level);
-    const hpRate = Math.max(0, Math.min(100, state.hp / MAX_HP * 100));
+    const hpRate = Math.max(0, Math.min(100, state.hp / getEquipmentStats().maxHp * 100));
     hpMeterEl.style.width = hpRate + "%";
     hpMeterEl.classList.toggle("low", hpRate <= 30);
     const equipmentStats = getEquipmentStats();
@@ -443,7 +443,7 @@
 
   function restOrReturn() {
     const before = state.hp;
-    state.hp = Math.min(MAX_HP, state.hp + 10);
+    state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
     if (state.hp === before) return;
     messageEl.textContent = "安全そうな木陰でひと休みした。";
     addLog("休息してHPが " + (state.hp - before) + " 回復した。");
