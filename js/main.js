@@ -3,44 +3,49 @@
 
   const SAVE_KEY = "abyss-rpg-save-v1";
   const MAX_HP = 30;
-  const GOAL_STEPS = 5;
   const initialState = {
-    hp: MAX_HP,
-    level: 1,
-    exp: 0,
-    herbs: 1,
-    progress: 0,
-    victories: 0,
-    defeated: false,
-    terminalInspected: false,
-    trailDiscovered: false,
-    mistyGroveEntered: false
+    hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
+    victories: 0, defeated: false, terminalInspected: false,
+    trailDiscovered: false, mistyGroveEntered: false,
+    screenMode: "field", currentBranch: "start",
+    discoveredBranches: ["start"], explorationDistance: 0,
+    branchCleared: {}
   };
-
-  let state = loadState();
-  const hpEl = document.getElementById("hp");
-  const levelEl = document.getElementById("level");
-  const hpMeterEl = document.getElementById("hp-meter");
-  const progressEl = document.getElementById("progress");
-  const messageEl = document.getElementById("message");
-  const logEl = document.getElementById("log");
-  const exploreButton = document.getElementById("explore");
-  const restButton = document.getElementById("rest");
-  const actionsEl = document.querySelector(".actions");
-  const routeButton = document.createElement("button");
-  routeButton.id = "route-action";
-  routeButton.type = "button";
-  routeButton.hidden = true;
-  actionsEl.append(routeButton);
 
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return saved ? { ...initialState, ...saved } : { ...initialState };
+      const s = saved ? { ...initialState, ...saved } : { ...initialState };
+      if (!Array.isArray(s.discoveredBranches)) s.discoveredBranches = ["start"];
+      if (!s.discoveredBranches.includes("start")) s.discoveredBranches.unshift("start");
+      if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
+      if (s.terminalInspected) s.screenMode = "intermission";
+      if (s.mistyGroveEntered && !s.discoveredBranches.includes("misty")) {
+        s.discoveredBranches.push("misty");
+      }
+      return s;
     } catch {
       return { ...initialState };
     }
   }
+
+  let state = loadState();
+  const $ = id => document.getElementById(id);
+  const hpEl = $("hp"), levelEl = $("level"), hpMeterEl = $("hp-meter");
+  const progressEl = $("progress"), messageEl = $("message"), logEl = $("log");
+  const exploreButton = $("explore"), restButton = $("rest");
+  const actionsEl = document.querySelector(".actions");
+  const fieldPanel = $("field-title").closest(".panel");
+  const intermissionEl = $("intermission");
+  const areaNameEl = $("area-name");
+  const intermissionMessageEl = $("intermission-message");
+  const branchListEl = $("branch-list");
+  const terminalActionsEl = $("terminal-actions");
+
+  exploreButton.textContent = "進む";
+  restButton.textContent = "戻る";
+  restButton.id = "return";
+  const restLabel = restButton;
 
   function save() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
@@ -54,96 +59,157 @@
     while (logEl.children.length > 12) logEl.lastElementChild.remove();
   }
 
-  function render() {
-    hpEl.textContent = String(state.hp);
-    levelEl.textContent = String(state.level);
-    const hpRate = Math.max(0, Math.min(100, state.hp / MAX_HP * 100));
-    hpMeterEl.style.width = hpRate + "%";
-    hpMeterEl.classList.toggle("low", hpRate <= 30);
-    progressEl.textContent = `EXP ${state.exp}/${state.level * 10}　薬草 ${state.herbs}　探索 ${state.progress}/${GOAL_STEPS}歩`;
-    exploreButton.disabled = state.hp <= 0 || (state.defeated && state.terminalInspected);
-    restButton.disabled = state.hp >= MAX_HP;
-    exploreButton.textContent = state.defeated ? (state.terminalInspected ? "調査完了" : "端末を調べる") : "探索する";
-    routeButton.hidden = !state.terminalInspected || state.mistyGroveEntered;
-    routeButton.disabled = state.hp <= 0;
-    routeButton.textContent = state.trailDiscovered ? "凪の密林へ向かう" : "端末の周囲を調べる";
-  }
-
   function gainExp(amount) {
     state.exp += amount;
     while (state.exp >= state.level * 10) {
       state.exp -= state.level * 10;
       state.level += 1;
       state.hp = MAX_HP;
-      addLog(`レベルアップ！ Lv.${state.level} になった。HPが全回復した。`);
+      addLog("レベルアップ！ Lv." + state.level + " になった。HPが全回復した。");
+    }
+  }
+
+  const branches = {
+    start: { name: "始まりの樹海", description: "見知らぬ樹海。冒険の始まりの場所。", depth: 12 },
+    misty: { name: "凪の密林", description: "霧の立ちこめる密林。薬草の香りが漂う。", depth: 18 }
+  };
+
+  function showIntermission(message) {
+    state.screenMode = "intermission";
+    state.explorationDistance = 0;
+    intermissionMessageEl.textContent = message || "観測端末のそばに戻ってきた。身体を整え、次の探索に備えよう。";
+    save();
+    render();
+  }
+
+  function discoverMistyGrove() {
+    if (state.trailDiscovered) return;
+    state.trailDiscovered = true;
+    state.discoveredBranches.push("misty");
+    addLog("新しい支流を発見した：凪の密林。");
+    showIntermission("端末の裏側に古いケーブルが伸びていた。その先に続く獣道を発見した。");
+  }
+
+  function makeButton(label, className, onClick, description) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className || "";
+    const title = document.createElement("strong");
+    title.textContent = label;
+    button.append(title);
+    if (description) {
+      const sub = document.createElement("span");
+      sub.textContent = description;
+      button.append(sub);
+    }
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function renderIntermission() {
+    branchListEl.replaceChildren();
+    terminalActionsEl.replaceChildren();
+    for (const id of state.discoveredBranches) {
+      const branch = branches[id];
+      if (!branch) continue;
+      const cleared = !!state.branchCleared[id];
+      branchListEl.append(makeButton(
+        branch.name,
+        "branch-button",
+        () => enterBranch(id),
+        branch.description + (cleared ? "（踏破済み）" : "")
+      ));
+    }
+    if (!state.trailDiscovered) {
+      terminalActionsEl.append(makeButton(
+        "観測端末の周囲を調べる",
+        "",
+        discoverMistyGrove,
+        "端末の裏側に何か手がかりがあるかもしれない。"
+      ));
+    } else {
+      terminalActionsEl.append(makeButton(
+        "観測端末を調べる",
+        "",
+        () => {
+          intermissionMessageEl.textContent =
+            "SUBJECT: 00XX\nPOWER: OFFLINE\n端末はまだ起動しない。";
+          addLog("観測端末には依然として電源が入っていない。");
+        },
+        "電源は復旧していない。"
+      ));
+    }
+  }
+
+  function render() {
+    hpEl.textContent = String(state.hp);
+    levelEl.textContent = String(state.level);
+    const hpRate = Math.max(0, Math.min(100, state.hp / MAX_HP * 100));
+    hpMeterEl.style.width = hpRate + "%";
+    hpMeterEl.classList.toggle("low", hpRate <= 30);
+    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs;
+    const inField = state.screenMode === "field";
+    fieldPanel.hidden = !inField;
+    intermissionEl.hidden = inField;
+    actionsEl.hidden = !inField;
+    if (inField) {
+      areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
+      $("field-title").textContent = "フィールドレポート";
+      exploreButton.textContent = "進む";
+      restLabel.textContent = "戻る";
+      exploreButton.disabled = state.hp <= 0;
+      restLabel.disabled = false;
+    } else {
+      renderIntermission();
     }
   }
 
   function inspectTerminal() {
-    if (state.terminalInspected) return;
     state.terminalInspected = true;
-    messageEl.textContent = "端末の表面に触れると、一瞬だけ画面に文字が浮かび上がった。\nSUBJECT: 00XX\nPOWER: OFFLINE\nその直後、画面は再び暗闇に沈んだ。";
-    addLog("観測端末に「SUBJECT: 00XX」と表示された。これは何を意味するのだろう？");
-    addLog("端末は電源を失っている。今は起動できそうにない。");
+    state.defeated = true;
+    addLog("観測端末の画面に「SUBJECT: 00XX」と表示された。");
+    addLog("端末は電源を失っている。");
+    showIntermission("樹海の奥で見つけた観測端末。そのそばを拠点にできそうだ。");
+  }
+
+  function enterBranch(id) {
+    if (!state.discoveredBranches.includes(id)) return;
+    state.currentBranch = id;
+    state.explorationDistance = 0;
+    state.screenMode = "field";
+    messageEl.textContent = id === "start"
+      ? "見慣れた樹海へ戻ってきた。周囲を警戒しながら進もう。"
+      : "霧の立ちこめる密林へ足を踏み入れた。湿った土の匂いが漂っている。";
+    addLog(branches[id].name + "の探索を開始した。");
     save();
     render();
   }
 
-
-  function exploreAroundTerminal() {
-    if (state.hp <= 0 || !state.terminalInspected || state.mistyGroveEntered) return;
-
-    if (!state.trailDiscovered) {
-      state.trailDiscovered = true;
-      messageEl.textContent = "端末の裏側に、地面へ伸びる古いケーブルが見える。ケーブルをたどると、木々の間に人ひとりが通れる細い獣道が続いていた。";
-      addLog("新しい道を発見：凪の密林。");
-      addLog("端末の電源については、まだ手がかりが足りない。");
-    } else {
-      state.mistyGroveEntered = true;
-      messageEl.textContent = "獣道を抜けると、霧の立ちこめる密林に出た。湿った土の匂いに混じって、薬草の香りがする。";
-      addLog("エリア到達：凪の密林。新たな探索が始まる。");
-    }
-    save();
-    render();
-  }
-
-  function explore() {
-    if (state.hp <= 0) return;
-    if (state.defeated) {
-      inspectTerminal();
-      return;
-    }
-
+  function initialExplore() {
     state.progress += 1;
-
-    // 5歩目はランダムイベントより端末の発見を優先する。
-    if (state.progress >= GOAL_STEPS) {
+    if (state.progress >= 5) {
       state.defeated = true;
       messageEl.textContent = "木々の向こうに、古びた観測端末が姿を現した。近づいて調べてみよう。";
       addLog("発見：樹海の奥で、使われていない観測端末を見つけた。");
+      exploreButton.textContent = "端末を調べる";
       save();
       render();
       return;
     }
-
     const roll = Math.random();
     if (roll < 0.38) {
       const found = Math.random() < 0.65 ? 1 : 2;
       state.herbs += found;
       messageEl.textContent = "木の根元に薬草が生えている。慎重に採取した。";
-      addLog(`薬草を ${found} 個見つけた。`);
+      addLog("薬草を " + found + " 個見つけた。");
     } else if (roll < 0.78) {
       const damage = Math.max(1, 4 + Math.floor(Math.random() * 5) - Math.floor(state.level / 2));
       state.hp = Math.max(0, state.hp - damage);
-      const exp = 6;
-      gainExp(exp);
+      gainExp(6);
       state.victories += 1;
       messageEl.textContent = "樹海ネズミが飛び出した！ なんとか追い払った。";
-      addLog(`樹海ネズミを撃退。HP-${damage}、EXP+${exp}。`);
-      if (state.hp <= 0) {
-        messageEl.textContent = "力尽きてしまった……。探索はいったん中断された。";
-        addLog("意識が遠のく。休息すれば、また探索できる。");
-      }
+      addLog("樹海ネズミを撃退。HP-" + damage + "、EXP+6。");
+      if (state.hp <= 0) messageEl.textContent = "力尽きてしまった……。休息すれば、また探索できる。";
     } else {
       messageEl.textContent = "風が止んだ。遠くで、何か大きな生き物の気配がした。";
       addLog("静かな樹海を進んだ。");
@@ -152,19 +218,81 @@
     render();
   }
 
-  function rest() {
-    const before = state.hp;
-    state.hp = Math.min(MAX_HP, state.hp + 10);
-    if (state.hp === before) return;
-    messageEl.textContent = "安全そうな木陰でひと休みした。";
-    addLog(`休息してHPが ${state.hp - before} 回復した。`);
+  function exploreForward() {
+    if (state.hp <= 0) return;
+    if (state.defeated && !state.terminalInspected) {
+      inspectTerminal();
+      return;
+    }
+    if (!state.terminalInspected) {
+      initialExplore();
+      return;
+    }
+    const branch = branches[state.currentBranch];
+    const step = 1 + Math.floor(Math.random() * 2);
+    state.explorationDistance += step;
+    const roll = Math.random();
+    if (roll < 0.28) {
+      const found = 1 + Math.floor(Math.random() * 2);
+      state.herbs += found;
+      messageEl.textContent = "道端に薬草が群生していた。";
+      addLog("薬草を " + found + " 個採取した。");
+    } else if (roll < 0.63) {
+      const damage = 2 + Math.floor(Math.random() * 5);
+      state.hp = Math.max(0, state.hp - damage);
+      gainExp(5);
+      state.victories += 1;
+      messageEl.textContent = "樹海の生き物が襲いかかってきた。撃退したが、傷を負った。";
+      addLog("敵を撃退。HP-" + damage + "、EXP+5。");
+    } else {
+      messageEl.textContent = "足場を確かめながら、さらに奥へ進んだ。";
+      addLog("探索を続けた。");
+    }
+    if (state.hp <= 0) {
+      messageEl.textContent = "力尽きた。観測端末まで戻される。";
+      addLog("意識が遠のき、観測端末のそばで目を覚ました。");
+      showIntermission("力尽きて観測端末へ戻された。探索中に得たものは手元に残っている。");
+      return;
+    }
+    if (state.explorationDistance >= branch.depth) {
+      messageEl.textContent = "奥で、この支流の探索を締めくくる出来事が起きた。";
+      addLog(branch.name + "の最深部に到達した。");
+      if (!state.branchCleared[state.currentBranch]) {
+        state.branchCleared[state.currentBranch] = true;
+        gainExp(12);
+        addLog("支流を踏破した。EXP+12。");
+      }
+      showIntermission("支流での探索を終え、観測端末へ帰還した。");
+      return;
+    }
     save();
     render();
   }
 
-  exploreButton.addEventListener("click", explore);
-  restButton.addEventListener("click", rest);
-  routeButton.addEventListener("click", exploreAroundTerminal);
+  function returnBack() {
+    if (state.explorationDistance <= 0) {
+      showIntermission("観測端末のそばへ戻ってきた。");
+      return;
+    }
+    const step = 1 + Math.floor(Math.random() * 2);
+    state.explorationDistance = Math.max(0, state.explorationDistance - step);
+    if (state.explorationDistance < 1) {
+      addLog("帰還した。");
+      showIntermission("観測端末へ戻ってきた。次の探索に備えよう。");
+      return;
+    }
+    messageEl.textContent = "来た道を慎重に引き返している。";
+    addLog("少しずつ来た道を戻った。");
+    save();
+    render();
+  }
+
+  exploreButton.addEventListener("click", exploreForward);
+  restButton.addEventListener("click", returnBack);
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
+  if (state.screenMode === "field" && state.terminalInspected) {
+    state.screenMode = "intermission";
+  }
   render();
+  save();
 })();
