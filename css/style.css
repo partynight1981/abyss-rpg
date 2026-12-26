@@ -163,3 +163,16 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* Review: compact navigation and proficiency drill-down */
 .quick-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .detail-link { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; margin-top: 6px; text-align: left; }
+
+.party-companion-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #9b7956;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #382a25, #241f1b);
+}
+.party-companion-card .party-card-top { color: #f0c28d; }
+.party-companion-card .party-meta { margin: 5px 0 0; }
