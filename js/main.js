@@ -35,6 +35,9 @@
   const hpEl = $("hp"), levelEl = $("level"), hpMeterEl = $("hp-meter");
   const progressEl = $("progress"), messageEl = $("message"), logEl = $("log");
   const exploreButton = $("explore"), restButton = $("rest");
+  const returnButton = $("return"), itemsButton = $("items");
+  const itemPanel = $("item-panel"), itemList = $("item-list");
+  const itemMessage = $("item-message"), closeItemsButton = $("close-items");
   const actionsEl = document.querySelector(".actions");
   const fieldPanel = $("field-title").closest(".panel");
   const intermissionEl = $("intermission");
@@ -44,9 +47,6 @@
   const terminalActionsEl = $("terminal-actions");
 
   exploreButton.textContent = "進む";
-  restButton.textContent = "戻る";
-  restButton.id = "return";
-  const restLabel = restButton;
 
   function save() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
@@ -142,6 +142,42 @@
     }
   }
 
+  function renderItemPanel() {
+    itemList.replaceChildren();
+    const herbButton = makeButton(
+      "薬草を使う（所持数：" + state.herbs + "）",
+      "item-button",
+      useHerb,
+      "HPを10回復する"
+    );
+    herbButton.disabled = state.herbs <= 0 || state.hp >= MAX_HP;
+    itemList.append(herbButton);
+    const equipmentNote = document.createElement("p");
+    equipmentNote.className = "equipment-note";
+    equipmentNote.textContent = "装備変更：装備品を入手したら、ここから付け替えられるようにする予定。";
+    itemList.append(equipmentNote);
+  }
+
+  function useHerb() {
+    if (state.herbs <= 0 || state.hp >= MAX_HP) return;
+    state.herbs -= 1;
+    const before = state.hp;
+    state.hp = Math.min(MAX_HP, state.hp + 10);
+    itemMessage.textContent = "薬草を使った。HPが " + (state.hp - before) + " 回復した。";
+    addLog("薬草を1個使い、HPが " + (state.hp - before) + " 回復した。");
+    save();
+    render();
+    itemPanel.hidden = false;
+  }
+
+  function toggleItems() {
+    itemPanel.hidden = !itemPanel.hidden;
+    if (!itemPanel.hidden) {
+      itemMessage.textContent = "持っている道具を使ったり、装備を確認したりできる。";
+      renderItemPanel();
+    }
+  }
+
   function render() {
     hpEl.textContent = String(state.hp);
     levelEl.textContent = String(state.level);
@@ -157,10 +193,16 @@
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
       exploreButton.textContent = state.defeated && !state.terminalInspected ? "端末を調べる" : "進む";
-      restLabel.textContent = state.terminalInspected ? "戻る" : "休息する";
       exploreButton.disabled = state.hp <= 0;
-      restLabel.disabled = state.terminalInspected ? false : state.hp >= MAX_HP;
+      restButton.textContent = "休息する";
+      restButton.disabled = state.hp >= MAX_HP;
+      returnButton.hidden = !state.terminalInspected;
+      itemsButton.hidden = !state.terminalInspected;
+      returnButton.disabled = false;
+      itemPanel.hidden = true;
+      actionsEl.classList.toggle("four-actions", state.terminalInspected);
     } else {
+      itemPanel.hidden = true;
       renderIntermission();
     }
   }
@@ -289,7 +331,6 @@
   }
 
   function restOrReturn() {
-    if (state.terminalInspected) { returnBack(); return; }
     const before = state.hp;
     state.hp = Math.min(MAX_HP, state.hp + 10);
     if (state.hp === before) return;
@@ -300,7 +341,10 @@
   }
 
   exploreButton.addEventListener("click", exploreForward);
+  returnButton.addEventListener("click", returnBack);
   restButton.addEventListener("click", restOrReturn);
+  itemsButton.addEventListener("click", toggleItems);
+  closeItemsButton.addEventListener("click", () => { itemPanel.hidden = true; });
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
   render();
   save();
