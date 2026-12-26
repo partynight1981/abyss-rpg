@@ -5,7 +5,7 @@
   const MAX_HP = 30;
   const initialState = {
     hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
-    victories: 0, defeated: false, terminalInspected: false,
+    victories: 0, defeated: false, terminalInspected: false, battle: null,
     trailDiscovered: false, mistyGroveEntered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
@@ -24,6 +24,7 @@
       if (!s.discoveredBranches.includes("start")) s.discoveredBranches.unshift("start");
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
       if (!Array.isArray(s.statusEffects)) s.statusEffects = [];
+      if (!s.battle || typeof s.battle !== "object") s.battle = null;
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!Array.isArray(s.inventory)) s.inventory = [];
       if (!Number.isFinite(s.stones)) s.stones = 0;
@@ -62,6 +63,12 @@
   const intermissionMessageEl = $("intermission-message");
   const branchListEl = $("branch-list");
   const terminalActionsEl = $("terminal-actions");
+  const battlePanel = $("battle-panel");
+  const enemyNameEl = $("enemy-name");
+  const enemyHpEl = $("enemy-hp");
+  const battleMessageEl = $("battle-message");
+  const unarmedButton = $("attack-unarmed");
+  const battleStoneButton = $("attack-stone");
 
   exploreButton.textContent = "進む";
 
@@ -329,9 +336,12 @@
     const equipmentStats = getEquipmentStats();
     progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　石 " + state.stones + "　防御 " + equipmentStats.defense;
     const inField = state.screenMode === "field";
+    const inBattle = inField && !!state.battle;
     fieldPanel.hidden = !inField;
+    battlePanel.hidden = !inBattle;
+    if (inBattle) renderBattle();
     intermissionEl.hidden = inField;
-    actionsEl.hidden = !inField;
+    actionsEl.hidden = !inField || inBattle;
     if (inField) {
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
@@ -389,13 +399,8 @@
       messageEl.textContent = "木の根元に薬草が生えている。慎重に採取した。";
       addLog("薬草を " + found + " 個見つけた。");
     } else if (roll < 0.78) {
-      const damage = Math.max(1, 4 + Math.floor(Math.random() * 5) - Math.floor(state.level / 2));
-      state.hp = Math.max(0, state.hp - damage);
-      gainExp(6);
-      state.victories += 1;
-      messageEl.textContent = "樹海ネズミが飛び出した！ なんとか追い払った。";
-      addLog("樹海ネズミを撃退。HP-" + damage + "、EXP+6。");
-      if (state.hp <= 0) messageEl.textContent = "力尽きてしまった……。休息すれば、また探索できる。";
+      startBattle("樹海ネズミ", 8);
+      return;
     } else {
       messageEl.textContent = "風が止んだ。遠くで、何か大きな生き物の気配がした。";
       addLog("静かな樹海を進んだ。");
@@ -403,6 +408,101 @@
     save();
     render();
   }
+
+  function startBattle(name, hp) {
+    state.battle = { name, hp, maxHp: hp };
+    battleMessageEl.textContent = name + "が立ちはだかった！どう戦う？";
+    messageEl.textContent = "敵と遭遇した。攻撃方法を選ぼう。";
+    addLog(name + "が現れた！");
+    save();
+    render();
+  }
+
+  function renderBattle() {
+    const enemy = state.battle;
+    if (!enemy) return;
+    enemyNameEl.textContent = enemy.name;
+    enemyHpEl.textContent = "HP " + enemy.hp + " / " + enemy.maxHp;
+    unarmedButton.textContent = "素手で攻撃";
+    battleStoneButton.textContent = "石を投げる（" + state.stones + "個）";
+    battleStoneButton.disabled = state.stones <= 0;
+  }
+
+  function enemyTurn() {
+    if (!state.battle) return;
+    const raw = 2 + Math.floor(Math.random() * 3);
+    const damage = Math.max(1, raw - getEquipmentStats().defense);
+    state.hp = Math.max(0, state.hp - damage);
+    addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
+    if (state.hp <= 0) {
+      state.battle = null;
+      addLog("力尽き、観測端末のそばへ戻された。");
+      showIntermission("力尽きて観測端末へ戻された。探索中に得たものは手元に残っている。");
+      return;
+    }
+    save();
+    render();
+  }
+
+  function finishBattle() {
+    const enemyName = state.battle.name;
+    state.battle = null;
+    state.victories += 1;
+    gainExp(5);
+    addLog(enemyName + "を倒した。EXP+5。");
+    messageEl.textContent = enemyName + "を撃退した。探索を続けよう。";
+    save();
+    render();
+  }
+
+  function attackEnemy(damage, actionName) {
+    if (!state.battle) return;
+    const enemy = state.battle;
+    enemy.hp = Math.max(0, enemy.hp - damage);
+    battleMessageEl.textContent = actionName + "！ " + enemy.name + "に" + damage + "ダメージ。";
+    addLog(actionName + "。敵に" + damage + "ダメージ。");
+    if (enemy.hp <= 0) {
+      finishBattle();
+      return;
+    }
+    enemyTurn();
+  }
+
+  function attackUnarmed() {
+    if (!state.battle) return;
+    state.proficiencies.unarmed += 1;
+    const damage = 2 + Math.floor(state.proficiencies.unarmed / 4) + getEquipmentStats().attack;
+    attackEnemy(damage, "素手で攻撃");
+    if (state.battle) {
+      battleMessageEl.textContent += " 格闘技の熟練度が上がった。";
+      addLog("格闘技の熟練度 +" + 1 + "。");
+      save();
+      render();
+    }
+  }
+
+  function attackWithStone() {
+    if (!state.battle || state.stones <= 0) return;
+    state.stones -= 1;
+    state.proficiencies.throwing += 1;
+    const chance = Math.min(0.9, 0.35 + state.proficiencies.throwing * 0.06);
+    if (Math.random() < chance) {
+      const damage = 3 + Math.floor(state.proficiencies.throwing / 5);
+      attackEnemy(damage, "石を投げた");
+    } else {
+      battleMessageEl.textContent = "投げた石は敵のすぐそばに落ちた。";
+      addLog("投石は外れた。投石の熟練度 +" + 1 + "。");
+      enemyTurn();
+    }
+    if (state.battle) {
+      battleMessageEl.textContent += " 投石の熟練度：" + state.proficiencies.throwing + "。";
+      save();
+      render();
+    }
+  }
+
+  unarmedButton.addEventListener("click", attackUnarmed);
+  battleStoneButton.addEventListener("click", attackWithStone);
 
   function exploreForward() {
     if (state.hp <= 0) return;
@@ -429,13 +529,8 @@
       messageEl.textContent = "足元に投げやすい大きさの石が転がっている。いくつか拾った。";
       addLog("石を " + found + " 個拾った。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
-      const rawDamage = 2 + Math.floor(Math.random() * 5);
-      const damage = Math.max(1, rawDamage - getEquipmentStats().defense);
-      state.hp = Math.max(0, state.hp - damage);
-      gainExp(5);
-      state.victories += 1;
-      messageEl.textContent = "樹海の生き物が襲いかかってきた。撃退したが、傷を負った。";
-      addLog("敵を撃退。HP-" + damage + "、EXP+5。");
+      startBattle(state.currentBranch === "misty" ? "密林の牙獣" : "樹海の小獣", state.currentBranch === "misty" ? 12 : 9);
+      return;
     } else {
       messageEl.textContent = "足場を確かめながら、さらに奥へ進んだ。";
       addLog("探索を続けた。");
