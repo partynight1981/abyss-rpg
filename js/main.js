@@ -701,8 +701,8 @@
     render();
   }
 
-  function startBattle(name, hp) {
-    state.battle = { name, hp, maxHp: hp };
+  function startBattle(name, hp, statusAttacks = []) {
+    state.battle = { name, hp, maxHp: hp, statusAttacks };
     battleMessageEl.textContent = name + "が立ちはだかった！どう戦う？";
     messageEl.textContent = "敵と遭遇した。攻撃方法を選ぼう。";
     addLog(name + "が現れた！");
@@ -836,7 +836,11 @@
       messageEl.textContent = "足元に投げやすい大きさの石が転がっている。いくつか拾った。";
       addLog("石を " + found + " 個拾った。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
-      startBattle(state.currentBranch === "misty" ? "密林の牙獣" : "樹海の小獣", state.currentBranch === "misty" ? 12 : 9);
+      if (state.currentBranch === "misty") {
+        startBattle("密林の牙獣", 12, [{ id: "poison", chance: 0.25, duration: 3 }]);
+      } else {
+        startBattle("樹海の小獣", 9);
+      }
       return;
     } else {
       messageEl.textContent = "足場を確かめながら、さらに奥へ進んだ。";
