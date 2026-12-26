@@ -176,3 +176,16 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .party-companion-card .party-card-top { color: #f0c28d; }
 .party-companion-card .party-meta { margin: 5px 0 0; }
+
+
+/* Companion gadget is an interactive party card */
+.party-companion-card {
+  width: 100%;
+  min-height: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.party-companion-card .party-hp-line { margin-top: 6px; font-size: .82rem; }
+#battle-support { border-color: #9b7956; background: #382a25; }
