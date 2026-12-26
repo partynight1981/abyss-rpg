@@ -444,10 +444,8 @@
       returnButton.hidden = !state.terminalInspected;
       itemsButton.hidden = true;
       returnButton.disabled = false;
-      itemPanel.hidden = true;
       actionsEl.classList.toggle("four-actions", state.terminalInspected);
     } else {
-      itemPanel.hidden = true;
       renderIntermission();
     }
   }
