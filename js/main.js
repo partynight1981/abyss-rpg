@@ -12,6 +12,7 @@
     branchCleared: {}, statusEffects: [],
     equipment: { weapon: null, armor: "cloth_armor", accessory: null },
     inventory: [], stones: 0,
+    baseStats: { str: 10, vit: 10, dex: 10, agi: 10, int: 10, mnd: 10, luk: 10 },
     proficiencies: { unarmed: 0, throwing: 0 }
   };
 
@@ -28,6 +29,11 @@
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!Array.isArray(s.inventory)) s.inventory = [];
       if (!Number.isFinite(s.stones)) s.stones = 0;
+      const defaultBaseStats = { str: 10, vit: 10, dex: 10, agi: 10, int: 10, mnd: 10, luk: 10 };
+      if (!s.baseStats || typeof s.baseStats !== "object") s.baseStats = { ...defaultBaseStats };
+      for (const key of Object.keys(defaultBaseStats)) {
+        if (!Number.isFinite(s.baseStats[key])) s.baseStats[key] = defaultBaseStats[key];
+      }
       if (!s.proficiencies || typeof s.proficiencies !== "object") s.proficiencies = { unarmed: 0, throwing: 0 };
       if (!Number.isFinite(s.proficiencies.unarmed)) s.proficiencies.unarmed = 0;
       if (!Number.isFinite(s.proficiencies.throwing)) s.proficiencies.throwing = 0;
@@ -70,10 +76,12 @@
   const unarmedButton = $("attack-unarmed");
   const battleStoneButton = $("attack-stone");
   const partyGadget = $("party-gadget");
+  const partyNameEl = $("party-name");
   const subscreen = $("subscreen");
   const subscreenTitle = $("subscreen-title");
   const viewContent = $("view-content");
   let activeView = "main";
+  let activeProficiency = null;
 
   exploreButton.textContent = "進む";
 
@@ -222,22 +230,6 @@
     itemList.replaceChildren();
     const stats = getEquipmentStats();
 
-    const statusSection = document.createElement("section");
-    statusSection.className = "item-section";
-    const statusTitle = document.createElement("h4");
-    statusTitle.textContent = "状態・能力";
-    statusSection.append(statusTitle);
-    const statusText = document.createElement("p");
-    statusText.textContent = state.statusEffects.length
-      ? "状態異常：" + state.statusEffects.join("、")
-      : "現在、状態異常はない。";
-    const statText = document.createElement("p");
-    statText.textContent = "攻撃 " + stats.attack + "　防御 " + stats.defense + "　最大HP " + stats.maxHp;
-    const proficiencyText = document.createElement("p");
-    proficiencyText.textContent = "格闘技 熟練度 " + state.proficiencies.unarmed + "　投石 熟練度 " + state.proficiencies.throwing;
-    statusSection.append(statusText, proficiencyText);
-    itemList.append(statusSection);
-
     const consumableSection = document.createElement("section");
     consumableSection.className = "item-section";
     const consumableTitle = document.createElement("h4");
@@ -259,8 +251,6 @@
     );
     stoneButton.disabled = state.stones <= 0;
     consumableSection.append(stoneButton);
-    itemList.append(consumableSection);
-
     const equipmentSection = document.createElement("section");
     equipmentSection.className = "item-section";
     const equipmentTitle = document.createElement("h4");
@@ -298,6 +288,7 @@
       ));
     }
     itemList.append(equipmentSection);
+    itemList.append(consumableSection);
   }
 
   function useHerb() {
@@ -326,6 +317,7 @@
 
   function openView(view) {
     activeView = view;
+    activeProficiency = null;
     if (view === "inventory") {
       itemMessage.textContent = "持っている道具を使ったり、装備を確認したりできる。";
     }
@@ -350,8 +342,8 @@
 
   function renderView() {
     const titles = {
-      adventurer: "冒険者詳細",
-      proficiencies: "熟練度",
+      adventurer: "主人公の詳細",
+      proficiencies: activeProficiency ? activeProficiency.name : "熟練度",
       inventory: "持ち物"
     };
     const showing = activeView !== "main";
@@ -384,41 +376,79 @@
       appendInfoRow(section, "状態異常", state.statusEffects.length ? state.statusEffects.join("、") : "なし");
       const weapon = state.equipment.weapon ? equipmentCatalog[state.equipment.weapon]?.name : null;
       appendInfoRow(section, "武器", weapon || "未装備");
+      appendInfoRow(section, "防具", state.equipment.armor ? equipmentCatalog[state.equipment.armor]?.name || "装備中" : "未装備");
+      appendInfoRow(section, "装飾品", state.equipment.accessory ? equipmentCatalog[state.equipment.accessory]?.name || "装備中" : "未装備");
       appendInfoRow(section, "攻撃 / 防御", stats.attack + " / " + stats.defense);
       viewContent.append(section);
+      const attributes = document.createElement("section");
+      attributes.className = "detail-section";
+      const attributesHeading = document.createElement("h3");
+      attributesHeading.textContent = "基礎能力";
+      attributes.append(attributesHeading);
+      const statLabels = [["str", "STR"], ["vit", "VIT"], ["dex", "DEX"], ["agi", "AGI"], ["int", "INT"], ["mnd", "MND"], ["luk", "LUK"]];
+      for (const [key, label] of statLabels) appendInfoRow(attributes, label, String(state.baseStats[key]));
+      viewContent.append(attributes);
       const note = document.createElement("p");
       note.className = "view-note";
-      note.textContent = "MP・SPは使用する機能が登場した段階で表示します。";
+      note.textContent = "基礎能力は表示用の初期値です。現時点では戦闘計算や成長には影響しません。MP・SPは使用する機能が登場した段階で表示します。";
       viewContent.append(note);
       return;
     }
 
     if (activeView === "proficiencies") {
-      const categories = [
-        { title: "戦闘", entries: [["格闘技", state.proficiencies.unarmed]] },
-        { title: "武器", entries: [["投石", state.proficiencies.throwing]] }
+      const entries = [
+        { name: "格闘技", category: "戦闘", value: state.proficiencies.unarmed },
+        { name: "投石", category: "武器", value: state.proficiencies.throwing }
       ];
-      for (const category of categories) {
+      if (activeProficiency) {
+        const section = document.createElement("section");
+        section.className = "detail-section";
+        const heading = document.createElement("h3");
+        heading.textContent = "熟練度";
+        section.append(heading);
+        appendInfoRow(section, activeProficiency.name, String(activeProficiency.value));
+        viewContent.append(section);
+        const skills = document.createElement("section");
+        skills.className = "detail-section";
+        const skillsHeading = document.createElement("h3");
+        skillsHeading.textContent = "習得済みスキル";
+        skills.append(skillsHeading);
+        const empty = document.createElement("p");
+        empty.className = "view-note";
+        empty.textContent = "習得したスキルはまだありません。";
+        skills.append(empty);
+        viewContent.append(skills);
+        viewContent.append(makeButton("熟練度一覧へ戻る", "detail-link", () => {
+          activeProficiency = null;
+          render();
+        }));
+        return;
+      }
+      const grouped = [
+        { title: "戦闘", entries: entries.filter(entry => entry.category === "戦闘") },
+        { title: "武器", entries: entries.filter(entry => entry.category === "武器") }
+      ];
+      for (const category of grouped) {
         const section = document.createElement("section");
         section.className = "detail-section";
         const heading = document.createElement("h3");
         heading.textContent = category.title;
         section.append(heading);
-        for (const [name, value] of category.entries) {
-          appendInfoRow(section, name, "熟練度 " + value);
+        for (const entry of category.entries) {
+          section.append(makeButton(entry.name, "detail-link", () => {
+            activeProficiency = entry;
+            render();
+          }, "熟練度 " + entry.value + "　›"));
         }
         viewContent.append(section);
       }
-      const note = document.createElement("p");
-      note.className = "view-note";
-      note.textContent = "新しい行動や技能を習得すると、該当カテゴリに追加されます。";
-      viewContent.append(note);
     }
   }
 
   function render() {
     hpEl.textContent = String(state.hp) + " / " + getEquipmentStats().maxHp;
     levelEl.textContent = String(state.level);
+    partyNameEl.textContent = "主人公";
     partyGadget.setAttribute("aria-label", "主人公の詳細を表示。レベル " + state.level + "、HP " + state.hp + " / " + getEquipmentStats().maxHp);
     renderView();
     const hpRate = Math.max(0, Math.min(100, state.hp / getEquipmentStats().maxHp * 100));
@@ -680,7 +710,6 @@
   restButton.addEventListener("click", restOrReturn);
   itemsButton.addEventListener("click", () => openView("inventory"));
   partyGadget.addEventListener("click", () => openView("adventurer"));
-  $("open-adventurer").addEventListener("click", () => openView("adventurer"));
   $("open-proficiencies").addEventListener("click", () => openView("proficiencies"));
   $("open-inventory").addEventListener("click", () => openView("inventory"));
   $("close-subscreen").addEventListener("click", closeView);
