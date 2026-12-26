@@ -12,7 +12,9 @@
     progress: 0,
     victories: 0,
     defeated: false,
-    terminalInspected: false
+    terminalInspected: false,
+    trailDiscovered: false,
+    mistyGroveEntered: false
   };
 
   let state = loadState();
@@ -24,6 +26,12 @@
   const logEl = document.getElementById("log");
   const exploreButton = document.getElementById("explore");
   const restButton = document.getElementById("rest");
+  const actionsEl = document.querySelector(".actions");
+  const routeButton = document.createElement("button");
+  routeButton.id = "route-action";
+  routeButton.type = "button";
+  routeButton.hidden = true;
+  actionsEl.append(routeButton);
 
   function loadState() {
     try {
@@ -56,6 +64,9 @@
     exploreButton.disabled = state.hp <= 0 || (state.defeated && state.terminalInspected);
     restButton.disabled = state.hp >= MAX_HP;
     exploreButton.textContent = state.defeated ? (state.terminalInspected ? "調査完了" : "端末を調べる") : "探索する";
+    routeButton.hidden = !state.terminalInspected || state.mistyGroveEntered;
+    routeButton.disabled = state.hp <= 0;
+    routeButton.textContent = state.trailDiscovered ? "凪の密林へ向かう" : "端末の周囲を調べる";
   }
 
   function gainExp(amount) {
@@ -74,6 +85,24 @@
     messageEl.textContent = "端末の表面に触れると、一瞬だけ画面に文字が浮かび上がった。\nSUBJECT: 00XX\nPOWER: OFFLINE\nその直後、画面は再び暗闇に沈んだ。";
     addLog("観測端末に「SUBJECT: 00XX」と表示された。これは何を意味するのだろう？");
     addLog("端末は電源を失っている。今は起動できそうにない。");
+    save();
+    render();
+  }
+
+
+  function exploreAroundTerminal() {
+    if (state.hp <= 0 || !state.terminalInspected || state.mistyGroveEntered) return;
+
+    if (!state.trailDiscovered) {
+      state.trailDiscovered = true;
+      messageEl.textContent = "端末の裏側に、地面へ伸びる古いケーブルが見える。ケーブルをたどると、木々の間に人ひとりが通れる細い獣道が続いていた。";
+      addLog("新しい道を発見：凪の密林。");
+      addLog("端末の電源については、まだ手がかりが足りない。");
+    } else {
+      state.mistyGroveEntered = true;
+      messageEl.textContent = "獣道を抜けると、霧の立ちこめる密林に出た。湿った土の匂いに混じって、薬草の香りがする。";
+      addLog("エリア到達：凪の密林。新たな探索が始まる。");
+    }
     save();
     render();
   }
@@ -135,6 +164,7 @@
 
   exploreButton.addEventListener("click", explore);
   restButton.addEventListener("click", rest);
+  routeButton.addEventListener("click", exploreAroundTerminal);
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
   render();
 })();
