@@ -471,11 +471,11 @@
   function attackUnarmed() {
     if (!state.battle) return;
     state.proficiencies.unarmed += 1;
+    addLog("格闘技の熟練度 +" + 1 + "。");
     const damage = 2 + Math.floor(state.proficiencies.unarmed / 4) + getEquipmentStats().attack;
     attackEnemy(damage, "素手で攻撃");
     if (state.battle) {
       battleMessageEl.textContent += " 格闘技の熟練度が上がった。";
-      addLog("格闘技の熟練度 +" + 1 + "。");
       save();
       render();
     }
@@ -485,13 +485,14 @@
     if (!state.battle || state.stones <= 0) return;
     state.stones -= 1;
     state.proficiencies.throwing += 1;
+    addLog("投石の熟練度 +" + 1 + "。");
     const chance = Math.min(0.9, 0.35 + state.proficiencies.throwing * 0.06);
     if (Math.random() < chance) {
       const damage = 3 + Math.floor(state.proficiencies.throwing / 5);
       attackEnemy(damage, "石を投げた");
     } else {
       battleMessageEl.textContent = "投げた石は敵のすぐそばに落ちた。";
-      addLog("投石は外れた。投石の熟練度 +" + 1 + "。");
+      addLog("投石は外れた。");
       enemyTurn();
     }
     if (state.battle) {
