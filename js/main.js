@@ -155,10 +155,10 @@
     if (inField) {
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
-      exploreButton.textContent = "進む";
+      exploreButton.textContent = state.defeated && !state.terminalInspected ? "端末を調べる" : "進む";
       restLabel.textContent = "戻る";
       exploreButton.disabled = state.hp <= 0;
-      restLabel.disabled = false;
+      restLabel.disabled = !state.terminalInspected;
     } else {
       renderIntermission();
     }
