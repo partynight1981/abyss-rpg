@@ -69,6 +69,11 @@
   const battleMessageEl = $("battle-message");
   const unarmedButton = $("attack-unarmed");
   const battleStoneButton = $("attack-stone");
+  const partyGadget = $("party-gadget");
+  const subscreen = $("subscreen");
+  const subscreenTitle = $("subscreen-title");
+  const viewContent = $("view-content");
+  let activeView = "main";
 
   exploreButton.textContent = "進む";
 
@@ -319,17 +324,103 @@
     renderItemPanel();
   }
 
-  function toggleItems() {
-    itemPanel.hidden = !itemPanel.hidden;
-    if (!itemPanel.hidden) {
+  function openView(view) {
+    activeView = view;
+    if (view === "inventory") {
       itemMessage.textContent = "持っている道具を使ったり、装備を確認したりできる。";
+    }
+    render();
+  }
+
+  function closeView() {
+    activeView = "main";
+    render();
+  }
+
+  function appendInfoRow(parent, label, value) {
+    const row = document.createElement("p");
+    row.className = "detail-row";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const content = document.createElement("strong");
+    content.textContent = value;
+    row.append(name, content);
+    parent.append(row);
+  }
+
+  function renderView() {
+    const titles = {
+      adventurer: "冒険者詳細",
+      proficiencies: "熟練度",
+      inventory: "持ち物"
+    };
+    const showing = activeView !== "main";
+    subscreen.hidden = !showing;
+    if (!showing) {
+      itemPanel.hidden = true;
+      return;
+    }
+    subscreenTitle.textContent = titles[activeView] || "メニュー";
+    viewContent.replaceChildren();
+
+    if (activeView === "inventory") {
+      itemPanel.hidden = false;
+      viewContent.append(itemPanel);
       renderItemPanel();
+      return;
+    }
+    itemPanel.hidden = true;
+
+    if (activeView === "adventurer") {
+      const stats = getEquipmentStats();
+      const section = document.createElement("section");
+      section.className = "detail-section";
+      const heading = document.createElement("h3");
+      heading.textContent = "基本情報";
+      section.append(heading);
+      appendInfoRow(section, "レベル", "Lv. " + state.level);
+      appendInfoRow(section, "HP", state.hp + " / " + stats.maxHp);
+      appendInfoRow(section, "EXP", state.exp + " / " + (state.level * 10));
+      appendInfoRow(section, "状態異常", state.statusEffects.length ? state.statusEffects.join("、") : "なし");
+      const weapon = state.equipment.weapon ? equipmentCatalog[state.equipment.weapon]?.name : null;
+      appendInfoRow(section, "武器", weapon || "未装備");
+      appendInfoRow(section, "攻撃 / 防御", stats.attack + " / " + stats.defense);
+      viewContent.append(section);
+      const note = document.createElement("p");
+      note.className = "view-note";
+      note.textContent = "MP・SPは使用する機能が登場した段階で表示します。";
+      viewContent.append(note);
+      return;
+    }
+
+    if (activeView === "proficiencies") {
+      const categories = [
+        { title: "戦闘", entries: [["格闘技", state.proficiencies.unarmed]] },
+        { title: "武器", entries: [["投石", state.proficiencies.throwing]] }
+      ];
+      for (const category of categories) {
+        const section = document.createElement("section");
+        section.className = "detail-section";
+        const heading = document.createElement("h3");
+        heading.textContent = category.title;
+        section.append(heading);
+        for (const [name, value] of category.entries) {
+          appendInfoRow(section, name, "熟練度 " + value);
+        }
+        viewContent.append(section);
+      }
+      const note = document.createElement("p");
+      note.className = "view-note";
+      note.textContent = "新しい行動や技能を習得すると、該当カテゴリに追加されます。";
+      viewContent.append(note);
     }
   }
 
   function render() {
     hpEl.textContent = String(state.hp) + " / " + getEquipmentStats().maxHp;
     levelEl.textContent = String(state.level);
+    partyGadget.setAttribute("aria-label", "主人公の詳細を表示。レベル " + state.level + "、HP " + state.hp + " / " + getEquipmentStats().maxHp);
+    renderView();
     const hpRate = Math.max(0, Math.min(100, state.hp / getEquipmentStats().maxHp * 100));
     hpMeterEl.style.width = hpRate + "%";
     hpMeterEl.classList.toggle("low", hpRate <= 30);
@@ -337,11 +428,12 @@
     progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　石 " + state.stones + "　防御 " + equipmentStats.defense;
     const inField = state.screenMode === "field";
     const inBattle = inField && !!state.battle;
-    fieldPanel.hidden = !inField;
-    battlePanel.hidden = !inBattle;
+    const showingSubscreen = activeView !== "main";
+    fieldPanel.hidden = !inField || showingSubscreen;
+    battlePanel.hidden = !inBattle || showingSubscreen;
     if (inBattle) renderBattle();
-    intermissionEl.hidden = inField;
-    actionsEl.hidden = !inField || inBattle;
+    intermissionEl.hidden = inField || showingSubscreen;
+    actionsEl.hidden = !inField || inBattle || showingSubscreen;
     if (inField) {
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
@@ -350,7 +442,7 @@
       restButton.textContent = "休息する";
       restButton.disabled = state.hp >= getEquipmentStats().maxHp;
       returnButton.hidden = !state.terminalInspected;
-      itemsButton.hidden = !state.terminalInspected;
+      itemsButton.hidden = true;
       returnButton.disabled = false;
       itemPanel.hidden = true;
       actionsEl.classList.toggle("four-actions", state.terminalInspected);
@@ -588,8 +680,13 @@
   exploreButton.addEventListener("click", exploreForward);
   returnButton.addEventListener("click", returnBack);
   restButton.addEventListener("click", restOrReturn);
-  itemsButton.addEventListener("click", toggleItems);
-  closeItemsButton.addEventListener("click", () => { itemPanel.hidden = true; });
+  itemsButton.addEventListener("click", () => openView("inventory"));
+  partyGadget.addEventListener("click", () => openView("adventurer"));
+  $("open-adventurer").addEventListener("click", () => openView("adventurer"));
+  $("open-proficiencies").addEventListener("click", () => openView("proficiencies"));
+  $("open-inventory").addEventListener("click", () => openView("inventory"));
+  $("close-subscreen").addEventListener("click", closeView);
+  closeItemsButton.addEventListener("click", closeView);
   addLog("目を覚ますと、そこは見知らぬ樹海だった。");
   render();
   save();
