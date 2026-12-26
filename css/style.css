@@ -32,7 +32,7 @@ button { min-height: 48px; border: 1px solid #78945f; border-radius: 12px; paddi
 button:active { transform: translateY(1px); filter: brightness(1.2); }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 #rest { border-color: #607b83; background: #23363a; }
-.log { display: flex; flex-direction: column-reverse; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.log { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
 .log li { padding: 10px 13px; border-left: 3px solid #718b5a; border-radius: 4px 10px 10px 4px; background: #17231b; color: var(--muted); font-size: .9rem; }
 .log li:first-child { color: var(--text); }
 
