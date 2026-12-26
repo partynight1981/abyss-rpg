@@ -659,6 +659,7 @@
     tickBattleStatuses();
     if (state.hp <= 0) {
       state.battle = null;
+      clearBattleEndStatuses();
       addLog("状態異常のダメージで力尽きた。");
       showIntermission("状態異常の影響で力尽き、観測端末のそばへ戻された。");
       return;
@@ -669,6 +670,7 @@
     addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
     if (state.hp <= 0) {
       state.battle = null;
+      clearBattleEndStatuses();
       addLog("力尽き、観測端末のそばへ戻された。");
       showIntermission("力尽きて観測端末へ戻された。探索中に得たものは手元に残っている。");
       return;
