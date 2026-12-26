@@ -9,7 +9,8 @@
     trailDiscovered: false, mistyGroveEntered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
-    branchCleared: {}
+    branchCleared: {}, statusEffects: [],
+    equipment: { weapon: null, armor: null, accessory: null }
   };
 
   function loadState() {
@@ -20,6 +21,8 @@
       if (!Array.isArray(s.discoveredBranches)) s.discoveredBranches = ["start"];
       if (!s.discoveredBranches.includes("start")) s.discoveredBranches.unshift("start");
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
+      if (!Array.isArray(s.statusEffects)) s.statusEffects = [];
+      if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!hadScreenMode && s.terminalInspected) s.screenMode = "intermission";
       if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
@@ -144,6 +147,24 @@
 
   function renderItemPanel() {
     itemList.replaceChildren();
+
+    const statusSection = document.createElement("section");
+    statusSection.className = "item-section";
+    const statusTitle = document.createElement("h4");
+    statusTitle.textContent = "状態";
+    statusSection.append(statusTitle);
+    const statusText = document.createElement("p");
+    statusText.textContent = state.statusEffects.length
+      ? "状態異常：" + state.statusEffects.join("、")
+      : "現在、状態異常はない。";
+    statusSection.append(statusText);
+    itemList.append(statusSection);
+
+    const consumableSection = document.createElement("section");
+    consumableSection.className = "item-section";
+    const consumableTitle = document.createElement("h4");
+    consumableTitle.textContent = "消耗品";
+    consumableSection.append(consumableTitle);
     const herbButton = makeButton(
       "薬草を使う（所持数：" + state.herbs + "）",
       "item-button",
@@ -151,11 +172,29 @@
       "HPを10回復する"
     );
     herbButton.disabled = state.herbs <= 0 || state.hp >= MAX_HP;
-    itemList.append(herbButton);
+    consumableSection.append(herbButton);
+    itemList.append(consumableSection);
+
+    const equipmentSection = document.createElement("section");
+    equipmentSection.className = "item-section";
+    const equipmentTitle = document.createElement("h4");
+    equipmentTitle.textContent = "装備";
+    equipmentSection.append(equipmentTitle);
+    const slots = [
+      ["weapon", "武器"], ["armor", "防具"], ["accessory", "装飾品"]
+    ];
+    for (const [key, label] of slots) {
+      const row = document.createElement("p");
+      const equipped = state.equipment[key];
+      row.className = "equipment-slot";
+      row.textContent = label + "： " + (equipped || "未装備");
+      equipmentSection.append(row);
+    }
     const equipmentNote = document.createElement("p");
     equipmentNote.className = "equipment-note";
-    equipmentNote.textContent = "装備変更：装備品を入手したら、ここから付け替えられるようにする予定。";
-    itemList.append(equipmentNote);
+    equipmentNote.textContent = "装備品を入手すると、ここから付け替えられるようになる。";
+    equipmentSection.append(equipmentNote);
+    itemList.append(equipmentSection);
   }
 
   function useHerb() {
