@@ -94,6 +94,7 @@
   const unarmedButton = $("attack-unarmed");
   const battleStoneButton = $("attack-stone");
   const battleReviveButton = $("battle-revive");
+  const battleHerbButton = $("battle-herb");
   const partyGadget = $("party-gadget");
   const partyNameEl = $("party-name");
   const subscreen = $("subscreen");
@@ -741,6 +742,8 @@
     if (battleStatusEl) battleStatusEl.textContent = state.statusEffects.length
       ? "状態：" + state.statusEffects.map(getStatusLabel).join("・")
       : "状態：正常";
+    battleHerbButton.textContent = "薬草を使う（" + state.herbs + "個）";
+    battleHerbButton.disabled = state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification");
     battleReviveButton.textContent = "気付け薬を使う（" + state.revivalItems + "個）";
     battleReviveButton.disabled = !hasStatusEffect("incapacitated") || hasStatusEffect("death") || state.revivalItems <= 0;
   }
@@ -749,7 +752,7 @@
     if (!state.battle) return;
     tickBattleStatuses();
     if (state.hp <= 0 && !hasStatusEffect("incapacitated")) becomeIncapacitated();
-    if (hasStatusEffect("incapacitated") || hasStatusEffect("death")) {
+    if (!state.battle || state.screenMode !== "field" || hasStatusEffect("incapacitated") || hasStatusEffect("death")) {
       save(); render(); return;
     }
     const minDamage = Number.isFinite(state.battle.attackMin) ? state.battle.attackMin : 2;
@@ -792,6 +795,20 @@
     enemyTurn();
   }
 
+  function useHerbInBattle() {
+    if (!state.battle || state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp ||
+        hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification") || !canPlayerAct()) return;
+    state.herbs -= 1;
+    const before = state.hp;
+    state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
+    const recovered = state.hp - before;
+    battleMessageEl.textContent = "薬草を使った。HPが" + recovered + "回復した。";
+    addLog("戦闘中に薬草を1個使い、HPが" + recovered + "回復した。");
+    save();
+    render();
+    enemyTurn();
+  }
+
   function attackUnarmed() {
     if (!state.battle || !canPlayerAct()) return;
     state.proficiencies.unarmed += 1;
@@ -826,6 +843,7 @@
     }
   }
 
+  battleHerbButton.addEventListener("click", useHerbInBattle);
   unarmedButton.addEventListener("click", attackUnarmed);
   battleStoneButton.addEventListener("click", attackWithStone);
   battleReviveButton.addEventListener("click", () => {
