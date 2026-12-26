@@ -6,6 +6,7 @@
   const initialState = {
     hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
     victories: 0, defeated: false, terminalInspected: false, battle: null,
+    companionJoined: false,
     revivalItems: 1, antidotes: 0, petrificationCures: 0,
     trailDiscovered: false, mistyGroveEntered: false, sporeCaveDiscovered: false,
     screenMode: "field", currentBranch: "start",
@@ -43,6 +44,7 @@
       if (!s.battle || typeof s.battle !== "object") s.battle = null;
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!Array.isArray(s.inventory)) s.inventory = [];
+      if (typeof s.companionJoined !== "boolean") s.companionJoined = false;
       if (!Number.isFinite(s.stones)) s.stones = 0;
       if (!Number.isFinite(s.revivalItems)) s.revivalItems = 1;
       if (!Number.isFinite(s.antidotes)) s.antidotes = 0;
@@ -103,6 +105,7 @@
   const battleChoiceBackButton = $("battle-choice-back");
   let battleChoiceMode = "main";
   const partyGadget = $("party-gadget");
+  const partyRosterEl = document.querySelector(".party-roster");
   const partyNameEl = $("party-name");
   const subscreen = $("subscreen");
   const subscreenTitle = $("subscreen-title");
@@ -672,7 +675,32 @@
     }
   }
 
+  function renderPartyRoster() {
+    const existing = partyRosterEl.querySelector(".companion-gadget");
+    if (!state.companionJoined) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+    const card = document.createElement("div");
+    card.className = "party-companion-card companion-gadget";
+    const top = document.createElement("div");
+    top.className = "party-card-top";
+    const name = document.createElement("strong");
+    name.textContent = "薬師見習い";
+    const role = document.createElement("span");
+    role.className = "party-level";
+    role.textContent = "仲間";
+    top.append(name, role);
+    const description = document.createElement("p");
+    description.className = "party-meta";
+    description.textContent = "回復・調合担当";
+    card.append(top, description);
+    partyRosterEl.append(card);
+  }
+
   function render() {
+    renderPartyRoster();
     hpEl.textContent = String(state.hp) + " / " + getEquipmentStats().maxHp;
     levelEl.textContent = String(state.level);
     partyNameEl.textContent = "主人公";
@@ -969,6 +997,19 @@
   battleItemsButton.addEventListener("click", () => showBattleChoices("items"));
   battleChoiceBackButton.addEventListener("click", () => showBattleChoices("main"));
 
+  function meetMedicineApprentice() {
+    if (state.companionJoined) return;
+    state.companionJoined = true;
+    messageEl.textContent =
+      "胞子の漂う岩陰から、場違いなくらい明るい声が聞こえた。日に焼けた肌に派手な髪色の少女が、採取した素材を抱えて顔を出す。\n" +
+      "「えっ、冒険者？ やっと人に会えたー！ あたし、モールから素材を集めに来たんだけど、道に迷っちゃってさ。ここ、ひとりだとキツくない？」\n" +
+      "彼女は薬の調合を勉強中らしい。回復や状態異常の手当てなら任せて、と笑って仲間に加わった。";
+    addLog("胞子の洞窟で薬師見習いと出会った。");
+    addLog("薬師見習いが仲間になった！");
+    save();
+    render();
+  }
+
   function exploreForward() {
     if (state.hp <= 0) return;
     if (state.defeated && !state.terminalInspected) {
@@ -982,6 +1023,10 @@
     const branch = branches[state.currentBranch];
     const step = 1 + Math.floor(Math.random() * 2);
     state.explorationDistance += step;
+    if (state.currentBranch === "spore" && !state.companionJoined && state.explorationDistance >= 6) {
+      meetMedicineApprentice();
+      return;
+    }
     const roll = Math.random();
     if (state.currentBranch === "misty" && !state.sporeCaveDiscovered && state.explorationDistance >= 7 && roll < 0.16) {
       discoverSporeCave();
