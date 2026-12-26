@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101812">
   <title>ABYSS RPG</title>
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <main class="game">
@@ -47,7 +47,7 @@
       </div>
       <div id="item-panel" class="item-panel" hidden>
         <h3>道具・装備</h3>
-        <p id="item-message">持ち物を確認する。</p>
+        <p id="item-message">道具を使った結果はログに表示される。</p>
         <div id="item-list" class="item-list"></div>
         <div class="item-footer"><button id="close-items" type="button">閉じる</button></div>
       </div>
@@ -67,10 +67,11 @@
       <div class="battle-actions">
         <button id="attack-unarmed" type="button">素手で攻撃</button>
         <button id="attack-stone" type="button">石を投げる</button>
+        <button id="battle-revive" type="button">気付け薬を使う</button>
       </div>
     </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=16"></script>
+  <script src="js/main.js?v=17"></script>
 </body>
 </html>
