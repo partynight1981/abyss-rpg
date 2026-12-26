@@ -20,7 +20,7 @@
       if (!s.discoveredBranches.includes("start")) s.discoveredBranches.unshift("start");
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
       if (s.terminalInspected) s.screenMode = "intermission";
-      if (s.mistyGroveEntered && !s.discoveredBranches.includes("misty")) {
+      if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
       }
       return s;
