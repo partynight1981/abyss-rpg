@@ -97,8 +97,6 @@
   const battleChoiceList = $("battle-choice-list");
   const battleAttackButton = $("battle-attack");
   const battleItemsButton = $("battle-items");
-  const battleSpSkillsButton = $("battle-sp-skills");
-  const battleMagicButton = $("battle-magic");
   const battleChoiceBackButton = $("battle-choice-back");
   let battleChoiceMode = "main";
   const partyGadget = $("party-gadget");
@@ -418,39 +416,59 @@
     const consumableTitle = document.createElement("h4");
     consumableTitle.textContent = "消耗品";
     consumableSection.append(consumableTitle);
-    const herbButton = makeButton(
-      "薬草を使う（所持数：" + state.herbs + "）",
-      "item-button",
-      useHerb,
-      "HPを10回復する"
-    );
-    herbButton.disabled = state.herbs <= 0 || state.hp >= stats.maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death");
-    consumableSection.append(herbButton);
-    const revivalButton = makeButton(
-      "気付け薬を使う（所持数：" + state.revivalItems + "）", "item-button",
-      () => { if (recoverFromIncapacitation()) { itemPanel.hidden = false; renderItemPanel(); } },
-      "戦闘不能から復帰する。死亡には使用できない"
-    );
-    revivalButton.disabled = state.revivalItems <= 0 || !hasStatusEffect("incapacitated") || hasStatusEffect("death");
-    consumableSection.append(revivalButton);
-    const antidoteButton = makeButton(
-      "解毒薬を使う（所持数：" + state.antidotes + "）", "item-button", useAntidote, "猛毒を治療する"
-    );
-    antidoteButton.disabled = state.antidotes <= 0 || !hasStatusEffect("deadly_poison");
-    consumableSection.append(antidoteButton);
-    const petrificationButton = makeButton(
-      "石化治療薬を使う（所持数：" + state.petrificationCures + "）", "item-button", usePetrificationCure, "石化を治療する"
-    );
-    petrificationButton.disabled = state.petrificationCures <= 0 || !hasStatusEffect("petrification");
-    consumableSection.append(petrificationButton);
-    const stoneButton = makeButton(
-      "石を投げる（所持数：" + state.stones + "）",
-      "item-button",
-      throwStone,
-      "石を1個消費して投げる。投擲の熟練度が上がる"
-    );
-    stoneButton.disabled = state.stones <= 0;
-    consumableSection.append(stoneButton);
+    let consumableCount = 0;
+    if (state.herbs > 0) {
+      const herbButton = makeButton(
+        "薬草を使う（所持数：" + state.herbs + "）",
+        "item-button",
+        useHerb,
+        "HPを10回復する"
+      );
+      herbButton.disabled = state.hp >= stats.maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death");
+      consumableSection.append(herbButton);
+      consumableCount++;
+    }
+    if (state.revivalItems > 0) {
+      const revivalButton = makeButton(
+        "気付け薬を使う（所持数：" + state.revivalItems + "）", "item-button",
+        () => { if (recoverFromIncapacitation()) { itemPanel.hidden = false; renderItemPanel(); } },
+        "戦闘不能から復帰する。死亡には使用できない"
+      );
+      revivalButton.disabled = !hasStatusEffect("incapacitated") || hasStatusEffect("death");
+      consumableSection.append(revivalButton);
+      consumableCount++;
+    }
+    if (state.antidotes > 0) {
+      const antidoteButton = makeButton(
+        "解毒薬を使う（所持数：" + state.antidotes + "）", "item-button", useAntidote, "猛毒を治療する"
+      );
+      antidoteButton.disabled = !hasStatusEffect("deadly_poison");
+      consumableSection.append(antidoteButton);
+      consumableCount++;
+    }
+    if (state.petrificationCures > 0) {
+      const petrificationButton = makeButton(
+        "石化治療薬を使う（所持数：" + state.petrificationCures + "）", "item-button", usePetrificationCure, "石化を治療する"
+      );
+      petrificationButton.disabled = !hasStatusEffect("petrification");
+      consumableSection.append(petrificationButton);
+      consumableCount++;
+    }
+    if (state.stones > 0) {
+      const stoneButton = makeButton(
+        "石を投げる（所持数：" + state.stones + "）",
+        "item-button",
+        throwStone,
+        "石を1個消費して投げる。投擲の熟練度が上がる"
+      );
+      consumableSection.append(stoneButton);
+      consumableCount++;
+    }
+    if (consumableCount === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "消耗品を持っていない。";
+      consumableSection.append(empty);
+    }
     const equipmentSection = document.createElement("section");
     equipmentSection.className = "item-section";
     const equipmentTitle = document.createElement("h4");
@@ -771,23 +789,36 @@
       addBattleChoice("素手で攻撃", "格闘技の熟練度が上がる", incapacitated || dead || petrified, attackUnarmed);
     } else if (battleChoiceMode === "items") {
       battleChoiceTitle.textContent = "使う道具";
-      addBattleChoice("薬草（" + state.herbs + "個）", "HPを10回復する", state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp || incapacitated || dead || petrified, useHerbInBattle);
-      addBattleChoice("気付け薬（" + state.revivalItems + "個）", "戦闘不能から復帰する", !incapacitated || dead || state.revivalItems <= 0, () => {
-        if (recoverFromIncapacitation() && state.battle) {
-          battleChoiceMode = "main";
-          battleMessageEl.textContent = "気付け薬で復帰した。戦闘を続けよう。";
-          enemyTurn();
-        }
-      });
-      addBattleChoice("石（" + state.stones + "個）", "投げて攻撃する。投擲の熟練度が上がる", state.stones <= 0 || incapacitated || dead || petrified, attackWithStone);
-      addBattleChoice("解毒薬（" + state.antidotes + "個）", "猛毒を治療する", state.antidotes <= 0 || !hasStatusEffect("deadly_poison") || incapacitated || dead, () => useBattleCure("antidote"));
-      addBattleChoice("石化治療薬（" + state.petrificationCures + "個）", "石化を治療する", state.petrificationCures <= 0 || !petrified || incapacitated || dead, () => useBattleCure("petrification"));
-    } else if (battleChoiceMode === "sp") {
-      battleChoiceTitle.textContent = "SPスキル";
-      addBattleChoice("習得済みのSPスキルはありません", "今後、習得した技がここに表示されます", true);
-    } else if (battleChoiceMode === "magic") {
-      battleChoiceTitle.textContent = "MP魔法";
-      addBattleChoice("習得済みの魔法はありません", "今後、習得した魔法がここに表示されます", true);
+      let availableItems = 0;
+      if (state.herbs > 0) {
+        addBattleChoice("薬草（" + state.herbs + "個）", "HPを10回復する", state.hp >= getEquipmentStats().maxHp || incapacitated || dead || petrified, useHerbInBattle);
+        availableItems++;
+      }
+      if (state.revivalItems > 0) {
+        addBattleChoice("気付け薬（" + state.revivalItems + "個）", "戦闘不能から復帰する", !incapacitated || dead, () => {
+          if (recoverFromIncapacitation() && state.battle) {
+            battleChoiceMode = "main";
+            battleMessageEl.textContent = "気付け薬で復帰した。戦闘を続けよう。";
+            enemyTurn();
+          }
+        });
+        availableItems++;
+      }
+      if (state.stones > 0) {
+        addBattleChoice("石（" + state.stones + "個）", "投げて攻撃する。投擲の熟練度が上がる", incapacitated || dead || petrified, attackWithStone);
+        availableItems++;
+      }
+      if (state.antidotes > 0) {
+        addBattleChoice("解毒薬（" + state.antidotes + "個）", "猛毒を治療する", !hasStatusEffect("deadly_poison") || incapacitated || dead, () => useBattleCure("antidote"));
+        availableItems++;
+      }
+      if (state.petrificationCures > 0) {
+        addBattleChoice("石化治療薬（" + state.petrificationCures + "個）", "石化を治療する", !petrified || incapacitated || dead, () => useBattleCure("petrification"));
+        availableItems++;
+      }
+      if (availableItems === 0) {
+        addBattleChoice("使える道具を持っていない", "", true);
+      }
     }
   }
 
@@ -906,8 +937,6 @@
 
   battleAttackButton.addEventListener("click", () => showBattleChoices("attack"));
   battleItemsButton.addEventListener("click", () => showBattleChoices("items"));
-  battleSpSkillsButton.addEventListener("click", () => showBattleChoices("sp"));
-  battleMagicButton.addEventListener("click", () => showBattleChoices("magic"));
   battleChoiceBackButton.addEventListener("click", () => showBattleChoices("main"));
 
   function exploreForward() {
@@ -936,12 +965,12 @@
       addLog("石を " + found + " 個拾った。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       if (state.currentBranch === "misty") {
-        // 動作確認用の一時的な強敵設定。状態異常・戦闘不能の確認後に通常値へ戻す。
-        startBattle("密林の牙獣（試験強化）", 40, [
-          { id: "poison", chance: 0.25, duration: 3 },
-          { id: "sleep", chance: 0.18, duration: 2 },
-          { id: "paralysis", chance: 0.25, duration: 3 }
-        ], 4, 7);
+        // 胞子の洞窟の確認を優先し、密林の牙獣は弱めの調整にする。
+        startBattle("密林の牙獣", 18, [
+          { id: "poison", chance: 0.1, duration: 3 },
+          { id: "sleep", chance: 0.08, duration: 2 },
+          { id: "paralysis", chance: 0.1, duration: 3 }
+        ], 1, 2);
       } else {
         startBattle("樹海の小獣", 9);
       }
