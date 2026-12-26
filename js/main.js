@@ -91,10 +91,16 @@
   const enemyNameEl = $("enemy-name");
   const enemyHpEl = $("enemy-hp");
   const battleMessageEl = $("battle-message");
-  const unarmedButton = $("attack-unarmed");
-  const battleStoneButton = $("attack-stone");
-  const battleReviveButton = $("battle-revive");
-  const battleHerbButton = $("battle-herb");
+  const battleMenuEl = $("battle-menu");
+  const battleChoicePanel = $("battle-choice-panel");
+  const battleChoiceTitle = $("battle-choice-title");
+  const battleChoiceList = $("battle-choice-list");
+  const battleAttackButton = $("battle-attack");
+  const battleItemsButton = $("battle-items");
+  const battleSpSkillsButton = $("battle-sp-skills");
+  const battleMagicButton = $("battle-magic");
+  const battleChoiceBackButton = $("battle-choice-back");
+  let battleChoiceMode = "main";
   const partyGadget = $("party-gadget");
   const partyNameEl = $("party-name");
   const subscreen = $("subscreen");
@@ -649,6 +655,7 @@
     progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10);
     const inField = state.screenMode === "field";
     const inBattle = inField && !!state.battle;
+    if (!inBattle) battleChoiceMode = "main";
     const showingSubscreen = activeView !== "main";
     fieldPanel.hidden = !inField || showingSubscreen;
     battlePanel.hidden = !inBattle || showingSubscreen;
@@ -734,18 +741,71 @@
     if (!enemy) return;
     enemyNameEl.textContent = enemy.name;
     enemyHpEl.textContent = "HP " + enemy.hp + " / " + enemy.maxHp;
-    unarmedButton.textContent = "素手で攻撃";
-    battleStoneButton.textContent = "石を投げる（" + state.stones + "個）";
-    battleStoneButton.disabled = state.stones <= 0 || hasStatusEffect("incapacitated") || hasStatusEffect("death");
-    unarmedButton.disabled = hasStatusEffect("incapacitated") || hasStatusEffect("death");
     const battleStatusEl = $("battle-status");
     if (battleStatusEl) battleStatusEl.textContent = state.statusEffects.length
       ? "状態：" + state.statusEffects.map(getStatusLabel).join("・")
       : "状態：正常";
-    battleHerbButton.textContent = "薬草を使う（" + state.herbs + "個）";
-    battleHerbButton.disabled = state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification");
-    battleReviveButton.textContent = "気付け薬を使う（" + state.revivalItems + "個）";
-    battleReviveButton.disabled = !hasStatusEffect("incapacitated") || hasStatusEffect("death") || state.revivalItems <= 0;
+    battleMenuEl.hidden = battleChoiceMode !== "main";
+    battleChoicePanel.hidden = battleChoiceMode === "main";
+    if (battleChoiceMode !== "main") renderBattleChoices();
+  }
+
+  function showBattleChoices(mode) {
+    battleChoiceMode = mode;
+    renderBattle();
+  }
+
+  function addBattleChoice(label, description, disabled, onClick) {
+    const button = makeButton(label, "item-button", onClick, description);
+    button.disabled = !!disabled;
+    battleChoiceList.append(button);
+  }
+
+  function renderBattleChoices() {
+    battleChoiceList.replaceChildren();
+    const incapacitated = hasStatusEffect("incapacitated");
+    const dead = hasStatusEffect("death");
+    const petrified = hasStatusEffect("petrification");
+    if (battleChoiceMode === "attack") {
+      battleChoiceTitle.textContent = "攻撃";
+      addBattleChoice("素手で攻撃", "格闘技の熟練度が上がる", incapacitated || dead || petrified, attackUnarmed);
+    } else if (battleChoiceMode === "items") {
+      battleChoiceTitle.textContent = "使う道具";
+      addBattleChoice("薬草（" + state.herbs + "個）", "HPを10回復する", state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp || incapacitated || dead || petrified, useHerbInBattle);
+      addBattleChoice("気付け薬（" + state.revivalItems + "個）", "戦闘不能から復帰する", !incapacitated || dead || state.revivalItems <= 0, () => {
+        if (recoverFromIncapacitation() && state.battle) {
+          battleChoiceMode = "main";
+          battleMessageEl.textContent = "気付け薬で復帰した。戦闘を続けよう。";
+          enemyTurn();
+        }
+      });
+      addBattleChoice("石（" + state.stones + "個）", "投げて攻撃する。投擲の熟練度が上がる", state.stones <= 0 || incapacitated || dead || petrified, attackWithStone);
+      addBattleChoice("解毒薬（" + state.antidotes + "個）", "猛毒を治療する", state.antidotes <= 0 || !hasStatusEffect("deadly_poison") || incapacitated || dead, () => useBattleCure("antidote"));
+      addBattleChoice("石化治療薬（" + state.petrificationCures + "個）", "石化を治療する", state.petrificationCures <= 0 || !petrified || incapacitated || dead, () => useBattleCure("petrification"));
+    } else if (battleChoiceMode === "sp") {
+      battleChoiceTitle.textContent = "SPスキル";
+      addBattleChoice("習得済みのSPスキルはありません", "今後、習得した技がここに表示されます", true);
+    } else if (battleChoiceMode === "magic") {
+      battleChoiceTitle.textContent = "MP魔法";
+      addBattleChoice("習得済みの魔法はありません", "今後、習得した魔法がここに表示されます", true);
+    }
+  }
+
+  function useBattleCure(type) {
+    if (type === "antidote" && state.antidotes > 0 && hasStatusEffect("deadly_poison")) {
+      state.antidotes -= 1;
+      removeStatusEffect("deadly_poison", true);
+      addLog("戦闘中に解毒薬を使い、猛毒が治った。");
+    } else if (type === "petrification" && state.petrificationCures > 0 && hasStatusEffect("petrification")) {
+      state.petrificationCures -= 1;
+      removeStatusEffect("petrification", true);
+      addLog("戦闘中に石化治療薬を使い、石化が治った。");
+    } else return;
+    battleChoiceMode = "main";
+    battleMessageEl.textContent = "道具を使った。";
+    save();
+    render();
+    enemyTurn();
   }
 
   function enemyTurn() {
@@ -802,6 +862,7 @@
     const before = state.hp;
     state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
     const recovered = state.hp - before;
+    battleChoiceMode = "main";
     battleMessageEl.textContent = "薬草を使った。HPが" + recovered + "回復した。";
     addLog("戦闘中に薬草を1個使い、HPが" + recovered + "回復した。");
     save();
@@ -843,15 +904,11 @@
     }
   }
 
-  battleHerbButton.addEventListener("click", useHerbInBattle);
-  unarmedButton.addEventListener("click", attackUnarmed);
-  battleStoneButton.addEventListener("click", attackWithStone);
-  battleReviveButton.addEventListener("click", () => {
-    if (recoverFromIncapacitation() && state.battle) {
-      battleMessageEl.textContent = "気付け薬で復帰した。戦闘を続けよう。";
-      enemyTurn();
-    }
-  });
+  battleAttackButton.addEventListener("click", () => showBattleChoices("attack"));
+  battleItemsButton.addEventListener("click", () => showBattleChoices("items"));
+  battleSpSkillsButton.addEventListener("click", () => showBattleChoices("sp"));
+  battleMagicButton.addEventListener("click", () => showBattleChoices("magic"));
+  battleChoiceBackButton.addEventListener("click", () => showBattleChoices("main"));
 
   function exploreForward() {
     if (state.hp <= 0) return;
