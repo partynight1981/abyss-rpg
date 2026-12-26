@@ -180,8 +180,26 @@
       state.statusEffects.push({ id: "incapacitated", remainingTurns: null });
       addLog("主人公は戦闘不能になった。気付け薬で復帰できる。");
     }
+    // 現在のパーティーは主人公1人。仲間実装後は全メンバーの戦闘不能を判定する。
+    if (isPartyWiped() && state.revivalItems <= 0 && !hasStatusEffect("death")) {
+      returnToTerminalAfterWipe();
+      return;
+    }
     save();
     render();
+  }
+
+  function isPartyWiped() {
+    return hasStatusEffect("incapacitated") || hasStatusEffect("death");
+  }
+
+  function returnToTerminalAfterWipe() {
+    state.battle = null;
+    removeStatusEffect("incapacitated", true);
+    clearBattleEndStatuses();
+    state.hp = Math.max(1, Math.floor(getEquipmentStats().maxHp * 0.35));
+    addLog("パーティー全員が戦闘不能になった。観測端末へ緊急転送され、応急処置を受けた。");
+    showIntermission("全員が戦闘不能になったため、観測端末へ自動帰還した。応急処置でHPが少し回復した。");
   }
 
   function recoverFromIncapacitation() {
@@ -848,7 +866,7 @@
           { id: "poison", chance: 0.25, duration: 3 },
           { id: "sleep", chance: 0.18, duration: 2 },
           { id: "paralysis", chance: 0.25, duration: 3 }
-        ], 9, 13);
+        ], 4, 7);
       } else {
         startBattle("樹海の小獣", 9);
       }
