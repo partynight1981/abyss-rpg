@@ -10,8 +10,9 @@
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
     branchCleared: {}, statusEffects: [],
-    equipment: { weapon: null, armor: null, accessory: null },
-    inventory: ["wooden_sword", "cloth_armor"]
+    equipment: { weapon: null, armor: "cloth_armor", accessory: null },
+    inventory: [], stones: 0,
+    proficiencies: { unarmed: 0, throwing: 0 }
   };
 
   function loadState() {
@@ -24,7 +25,18 @@
       if (!s.branchCleared || typeof s.branchCleared !== "object") s.branchCleared = {};
       if (!Array.isArray(s.statusEffects)) s.statusEffects = [];
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
-      if (!Array.isArray(s.inventory)) s.inventory = ["wooden_sword", "cloth_armor"];
+      if (!Array.isArray(s.inventory)) s.inventory = [];
+      if (!Number.isFinite(s.stones)) s.stones = 0;
+      if (!s.proficiencies || typeof s.proficiencies !== "object") s.proficiencies = { unarmed: 0, throwing: 0 };
+      if (!Number.isFinite(s.proficiencies.unarmed)) s.proficiencies.unarmed = 0;
+      if (!Number.isFinite(s.proficiencies.throwing)) s.proficiencies.throwing = 0;
+      // Migration: remove the placeholder sword and equip the traveler's clothes.
+      s.inventory = s.inventory.filter(id => id !== "wooden_sword");
+      if (s.equipment.weapon === "wooden_sword") s.equipment.weapon = null;
+      if (!s.equipment.armor && s.inventory.includes("cloth_armor")) {
+        s.equipment.armor = "cloth_armor";
+        s.inventory = s.inventory.filter(id => id !== "cloth_armor");
+      }
       if (!hadScreenMode && s.terminalInspected) s.screenMode = "intermission";
       if ((s.trailDiscovered || s.mistyGroveEntered) && !s.discoveredBranches.includes("misty")) {
         s.discoveredBranches.push("misty");
@@ -76,7 +88,6 @@
   }
 
   const equipmentCatalog = {
-    wooden_sword: { name: "木の剣", slot: "weapon", attack: 2, defense: 0, maxHp: 0, description: "扱いやすい小さな剣。攻撃+2。" },
     cloth_armor: { name: "旅人の服", slot: "armor", attack: 0, defense: 1, maxHp: 0, description: "軽い布の服。防御+1。" },
     herb_charm: { name: "薬草のお守り", slot: "accessory", attack: 0, defense: 0, maxHp: 3, description: "薬草の香りがするお守り。最大HP+3。" }
   };
@@ -210,7 +221,9 @@
       : "現在、状態異常はない。";
     const statText = document.createElement("p");
     statText.textContent = "攻撃 " + stats.attack + "　防御 " + stats.defense + "　最大HP " + stats.maxHp;
-    statusSection.append(statusText, statText);
+    const proficiencyText = document.createElement("p");
+    proficiencyText.textContent = "格闘技 熟練度 " + state.proficiencies.unarmed + "　投石 熟練度 " + state.proficiencies.throwing;
+    statusSection.append(statusText, proficiencyText);
     itemList.append(statusSection);
 
     const consumableSection = document.createElement("section");
@@ -226,6 +239,14 @@
     );
     herbButton.disabled = state.herbs <= 0 || state.hp >= stats.maxHp;
     consumableSection.append(herbButton);
+    const stoneButton = makeButton(
+      "石を投げる（所持数：" + state.stones + "）",
+      "item-button",
+      throwStone,
+      "石を1個消費して投げる。投石の熟練度が上がる"
+    );
+    stoneButton.disabled = state.stones <= 0;
+    consumableSection.append(stoneButton);
     itemList.append(consumableSection);
 
     const equipmentSection = document.createElement("section");
@@ -279,6 +300,18 @@
     itemPanel.hidden = false;
   }
 
+  function throwStone() {
+    if (state.stones <= 0) return;
+    state.stones -= 1;
+    state.proficiencies.throwing += 1;
+    itemMessage.textContent = "石を投げた。投石の熟練度が上がった。";
+    addLog("石を投げた。投石の熟練度 +" + 1 + "。");
+    save();
+    render();
+    itemPanel.hidden = false;
+    renderItemPanel();
+  }
+
   function toggleItems() {
     itemPanel.hidden = !itemPanel.hidden;
     if (!itemPanel.hidden) {
@@ -294,7 +327,7 @@
     hpMeterEl.style.width = hpRate + "%";
     hpMeterEl.classList.toggle("low", hpRate <= 30);
     const equipmentStats = getEquipmentStats();
-    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　攻撃 " + equipmentStats.attack + "　防御 " + equipmentStats.defense;
+    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　石 " + state.stones + "　防御 " + equipmentStats.defense;
     const inField = state.screenMode === "field";
     fieldPanel.hidden = !inField;
     intermissionEl.hidden = inField;
@@ -390,7 +423,12 @@
       state.herbs += found;
       messageEl.textContent = "道端に薬草が群生していた。";
       addLog("薬草を " + found + " 個採取した。");
-    } else if (roll < 0.63) {
+    } else if (state.currentBranch === "misty" && roll < 0.48) {
+      const found = 1 + Math.floor(Math.random() * 2);
+      state.stones += found;
+      messageEl.textContent = "足元に投げやすい大きさの石が転がっている。いくつか拾った。";
+      addLog("石を " + found + " 個拾った。");
+    } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       const rawDamage = 2 + Math.floor(Math.random() * 5);
       const damage = Math.max(1, rawDamage - getEquipmentStats().defense);
       state.hp = Math.max(0, state.hp - damage);
