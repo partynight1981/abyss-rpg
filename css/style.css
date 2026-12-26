@@ -74,3 +74,17 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 #route-action { grid-column: 1 / -1; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 [hidden] { display: none !important; }
+
+
+/* Item and equipment panel */
+.item-panel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--panel-border); }
+.item-panel h3 { margin: 0 0 8px; color: var(--accent); font-size: 1rem; }
+.item-list { display: grid; gap: 12px; }
+.item-section { padding: 12px; border: 1px solid #385342; border-radius: 12px; background: #142019; }
+.item-section h4 { margin: 0 0 8px; color: var(--accent); font-size: .9rem; }
+.item-section p { margin: 5px 0; color: var(--muted); font-size: .9rem; }
+.item-section .item-button { width: 100%; text-align: left; }
+.equipment-slot { padding: 6px 0; border-bottom: 1px solid #2c4033; }
+.equipment-note { margin-top: 10px !important; font-size: .82rem !important; }
+.item-footer { margin-top: 12px; text-align: right; }
+.item-footer button { min-width: 96px; }
