@@ -425,7 +425,7 @@
     hpMeterEl.style.width = hpRate + "%";
     hpMeterEl.classList.toggle("low", hpRate <= 30);
     const equipmentStats = getEquipmentStats();
-    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10) + "　薬草 " + state.herbs + "　石 " + state.stones + "　防御 " + equipmentStats.defense;
+    progressEl.textContent = "EXP " + state.exp + "/" + (state.level * 10);
     const inField = state.screenMode === "field";
     const inBattle = inField && !!state.battle;
     const showingSubscreen = activeView !== "main";
