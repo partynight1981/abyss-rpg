@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101812">
   <title>ABYSS RPG</title>
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
   <main class="game">
@@ -14,13 +14,26 @@
       <h1>ABYSS RPG</h1>
       <p id="area-name">始まりの樹海</p>
     </header>
-    <section class="panel" aria-labelledby="status-title">
-      <h2 id="status-title">冒険者</h2>
-      <p>Lv. <span id="level">1</span>　HP <span id="hp">30</span> / 30</p>
-      <div class="meter" role="group" aria-label="体力">
-        <div id="hp-meter" class="meter-fill"></div>
+    <section class="party-area" aria-label="パーティー">
+      <button id="party-gadget" class="party-gadget" type="button" aria-label="主人公の詳細を表示">
+        <span class="party-card-top"><strong>主人公</strong><span class="party-level">Lv.<span id="level">1</span></span></span>
+        <span class="party-hp-line"><span>HP</span><strong id="hp">30 / 30</strong></span>
+        <span class="meter party-meter" role="group" aria-label="体力"><span id="hp-meter" class="meter-fill"></span></span>
+        <span id="progress" class="party-meta">EXP 0/10　薬草 1</span>
+        <span class="party-open-hint">詳細を見る <span aria-hidden="true">›</span></span>
+      </button>
+      <nav class="quick-nav" aria-label="冒険者メニュー">
+        <button id="open-adventurer" type="button">冒険者詳細</button>
+        <button id="open-proficiencies" type="button">熟練度</button>
+        <button id="open-inventory" type="button">持ち物</button>
+      </nav>
+    </section>
+    <section id="subscreen" class="panel subscreen" hidden>
+      <div class="subscreen-heading">
+        <h2 id="subscreen-title">冒険者詳細</h2>
+        <button id="close-subscreen" class="back-button" type="button">戻る</button>
       </div>
-      <p id="progress">EXP 0/10　薬草 1　</p>
+      <div id="view-content"></div>
     </section>
     <section class="panel" aria-labelledby="field-title">
       <h2 id="field-title">フィールドレポート</h2>
@@ -57,6 +70,6 @@
     </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=13"></script>
+  <script src="js/main.js?v=14"></script>
 </body>
 </html>
