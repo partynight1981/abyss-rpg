@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101812">
   <title>ABYSS RPG</title>
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <main class="game">
@@ -17,7 +17,7 @@
     <section class="party-area" aria-label="パーティー">
       <div class="party-roster">
       <button id="party-gadget" class="party-gadget" type="button" aria-label="主人公の詳細を表示">
-        <span class="party-card-top"><strong>主人公</strong><span class="party-level">Lv.<span id="level">1</span></span></span>
+        <span class="party-card-top"><strong id="party-name">主人公</strong><span class="party-level">Lv.<span id="level">1</span></span></span>
         <span class="party-hp-line"><span>HP</span><strong id="hp">30 / 30</strong></span>
         <span class="meter party-meter" role="group" aria-label="体力"><span id="hp-meter" class="meter-fill"></span></span>
         <span id="progress" class="party-meta">EXP 0/10</span>
@@ -25,7 +25,6 @@
       </button>
       </div>
       <nav class="quick-nav" aria-label="冒険者メニュー">
-        <button id="open-adventurer" type="button">冒険者詳細</button>
         <button id="open-proficiencies" type="button">熟練度</button>
         <button id="open-inventory" type="button">持ち物</button>
       </nav>
@@ -72,6 +71,6 @@
     </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=14"></script>
+  <script src="js/main.js?v=15"></script>
 </body>
 </html>
