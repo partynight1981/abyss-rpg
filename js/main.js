@@ -71,8 +71,9 @@
   function inspectTerminal() {
     if (state.terminalInspected) return;
     state.terminalInspected = true;
-    messageEl.textContent = "端末の表面に触れる。かすかな光が走ったが、すぐに消えてしまった。電源は落ちているようだ。";
-    addLog("観測端末を調べた。再起動する方法を探す必要がありそうだ。");
+    messageEl.textContent = "端末の表面に触れると、一瞬だけ画面に文字が浮かび上がった。\nSUBJECT: 00XX\nPOWER: OFFLINE\nその直後、画面は再び暗闇に沈んだ。";
+    addLog("観測端末に「SUBJECT: 00XX」と表示された。これは何を意味するのだろう？");
+    addLog("端末は電源を失っている。今は起動できそうにない。");
     save();
     render();
   }
