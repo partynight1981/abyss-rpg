@@ -12,7 +12,7 @@
     <header class="game-header">
       <p class="eyebrow">THE FIRST LAYER</p>
       <h1>ABYSS RPG</h1>
-      <p>始まりの樹海</p>
+      <p id="area-name">始まりの樹海</p>
     </header>
     <section class="panel" aria-labelledby="status-title">
       <h2 id="status-title">冒険者</h2>
@@ -20,7 +20,7 @@
       <div class="meter" role="group" aria-label="体力">
         <div id="hp-meter" class="meter-fill"></div>
       </div>
-      <p id="progress">EXP 0/10　薬草 1　探索 0/5歩</p>
+      <p id="progress">EXP 0/10　薬草 1　</p>
     </section>
     <section class="panel" aria-labelledby="field-title">
       <h2 id="field-title">フィールドレポート</h2>
@@ -30,8 +30,15 @@
         <button id="rest" type="button">休息する</button>
       </div>
     </section>
+    <section id="intermission" class="panel intermission" aria-labelledby="intermission-title" hidden>
+      <h2 id="intermission-title">インターミッション</h2>
+      <p id="intermission-message">観測端末のそばに戻ってきた。</p>
+      <h3>探索する支流</h3>
+      <div id="branch-list" class="branch-list"></div>
+      <div id="terminal-actions" class="terminal-actions"></div>
+    </section>
     <ol id="log" class="log" aria-live="polite"></ol>
   </main>
-  <script src="js/main.js?v=4"></script>
+  <script src="js/main.js?v=5"></script>
 </body>
 </html>
