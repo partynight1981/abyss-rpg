@@ -16,6 +16,20 @@
     proficiencies: { unarmed: 0, throwing: 0 }
   };
 
+  // 状態異常マスター：効果・戦闘終了時の扱い・回復条件をここで定義する。
+  // 数値は試作用の仮設定。戦闘バランス調整時にまとめて変更する。
+  const statusCatalog = {
+    poison: { name: "毒", battleEnd: "clear", duration: 3, damagePerTurn: 2, recovery: "battle_end" },
+    sleep: { name: "睡眠", battleEnd: "clear", duration: 2, blocksAction: true, recovery: "battle_end" },
+    paralysis: { name: "麻痺", battleEnd: "clear", duration: 3, actionFailureChance: 0.6, recovery: "battle_end" },
+    deadly_poison: { name: "猛毒", battleEnd: "persist", duration: null, damagePerTurn: 3, recovery: "antidote" },
+    petrification: { name: "石化", battleEnd: "persist", duration: null, blocksAction: true, recovery: "petrification_cure" },
+    incapacitated: { name: "戦闘不能", battleEnd: "persist", duration: null, blocksAction: true, recovery: "revival" },
+    death: { name: "死亡", battleEnd: "persist", duration: null, blocksAction: true, recovery: "observation_terminal" },
+    unstable_magic: { name: "魔力不安定", battleEnd: "persist", duration: null, recovery: "stabilization" },
+    mechanization: { name: "機械化", battleEnd: "persist", duration: null, recovery: "environment_or_control" }
+  };
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -95,6 +109,98 @@
     item.textContent = text;
     logEl.prepend(item);
     while (logEl.children.length > 12) logEl.lastElementChild.remove();
+  }
+
+  function getStatusId(effect) {
+    return typeof effect === "string" ? effect : effect?.id;
+  }
+
+  function getStatusLabel(effect) {
+    const id = getStatusId(effect);
+    const definition = statusCatalog[id];
+    if (!definition) return typeof effect === "string" ? effect : id || "不明";
+    const turns = typeof effect === "object" && Number.isFinite(effect.remainingTurns)
+      ? "（残り" + effect.remainingTurns + "ターン）"
+      : "";
+    return definition.name + turns;
+  }
+
+  function applyStatusEffect(id, duration) {
+    const definition = statusCatalog[id];
+    if (!definition) return;
+    const existing = state.statusEffects.find(effect => getStatusId(effect) === id);
+    if (existing) {
+      if (typeof existing === "object" && Number.isFinite(duration)) {
+        existing.remainingTurns = duration;
+      }
+      return;
+    }
+    state.statusEffects.push({
+      id,
+      remainingTurns: Number.isFinite(duration) ? duration : definition.duration
+    });
+    addLog("状態異常「" + definition.name + "」になった。");
+    save();
+    render();
+  }
+
+  function removeStatusEffect(id, silent) {
+    const before = state.statusEffects.length;
+    state.statusEffects = state.statusEffects.filter(effect => getStatusId(effect) !== id);
+    if (state.statusEffects.length !== before && !silent) {
+      addLog("状態異常「" + (statusCatalog[id]?.name || id) + "」が治った。");
+    }
+  }
+
+  function clearBattleEndStatuses() {
+    const cleared = [];
+    state.statusEffects = state.statusEffects.filter(effect => {
+      const id = getStatusId(effect);
+      if (statusCatalog[id]?.battleEnd === "clear") {
+        cleared.push(statusCatalog[id].name);
+        return false;
+      }
+      return true;
+    });
+    if (cleared.length) addLog("戦闘が終わり、" + cleared.join("・") + "が治まった。");
+  }
+
+  function canPlayerAct() {
+    for (const effect of state.statusEffects) {
+      const id = getStatusId(effect);
+      const definition = statusCatalog[id];
+      if (!definition) continue;
+      if (definition.blocksAction) {
+        battleMessageEl.textContent = "状態異常「" + definition.name + "」で行動できない。";
+        addLog("状態異常「" + definition.name + "」で行動できなかった。");
+        enemyTurn();
+        return false;
+      }
+      if (Number.isFinite(definition.actionFailureChance) &&
+          Math.random() < definition.actionFailureChance) {
+        battleMessageEl.textContent = "麻痺で身体がしびれ、行動できなかった。";
+        addLog("麻痺で行動に失敗した。");
+        enemyTurn();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function tickBattleStatuses() {
+    for (const effect of [...state.statusEffects]) {
+      const id = getStatusId(effect);
+      const definition = statusCatalog[id];
+      if (!definition) continue;
+      if (definition.damagePerTurn > 0) {
+        state.hp = Math.max(0, state.hp - definition.damagePerTurn);
+        addLog(definition.name + "のダメージ！ HP-" + definition.damagePerTurn + "。");
+      }
+      if (typeof effect === "object" && Number.isFinite(effect.remainingTurns)) {
+        effect.remainingTurns -= 1;
+        if (effect.remainingTurns <= 0) removeStatusEffect(id, true);
+      }
+    }
   }
 
   function gainExp(amount) {
@@ -247,7 +353,7 @@
       "石を投げる（所持数：" + state.stones + "）",
       "item-button",
       throwStone,
-      "石を1個消費して投げる。投石の熟練度が上がる"
+      "石を1個消費して投げる。投擲の熟練度が上がる"
     );
     stoneButton.disabled = state.stones <= 0;
     consumableSection.append(stoneButton);
@@ -307,8 +413,8 @@
     if (state.stones <= 0) return;
     state.stones -= 1;
     state.proficiencies.throwing += 1;
-    itemMessage.textContent = "石を投げた。投石の熟練度が上がった。";
-    addLog("石を投げた。投石の熟練度 +" + 1 + "。");
+    itemMessage.textContent = "石を投げた。投擲の熟練度が上がった。";
+    addLog("石を投げた。投擲の熟練度 +" + 1 + "。");
     save();
     render();
     itemPanel.hidden = false;
@@ -373,7 +479,7 @@
       appendInfoRow(section, "レベル", "Lv. " + state.level);
       appendInfoRow(section, "HP", state.hp + " / " + stats.maxHp);
       appendInfoRow(section, "EXP", state.exp + " / " + (state.level * 10));
-      appendInfoRow(section, "状態異常", state.statusEffects.length ? state.statusEffects.join("、") : "なし");
+      appendInfoRow(section, "状態異常", state.statusEffects.length ? state.statusEffects.map(getStatusLabel).join("、") : "なし");
       const weapon = state.equipment.weapon ? equipmentCatalog[state.equipment.weapon]?.name : null;
       appendInfoRow(section, "武器", weapon || "未装備");
       appendInfoRow(section, "防具", state.equipment.armor ? equipmentCatalog[state.equipment.armor]?.name || "装備中" : "未装備");
@@ -398,7 +504,7 @@
     if (activeView === "proficiencies") {
       const entries = [
         { name: "格闘技", category: "戦闘", value: state.proficiencies.unarmed },
-        { name: "投石", category: "武器", value: state.proficiencies.throwing }
+        { name: "投擲", category: "武器", value: state.proficiencies.throwing }
       ];
       if (activeProficiency) {
         const section = document.createElement("section");
@@ -550,6 +656,13 @@
 
   function enemyTurn() {
     if (!state.battle) return;
+    tickBattleStatuses();
+    if (state.hp <= 0) {
+      state.battle = null;
+      addLog("状態異常のダメージで力尽きた。");
+      showIntermission("状態異常の影響で力尽き、観測端末のそばへ戻された。");
+      return;
+    }
     const raw = 2 + Math.floor(Math.random() * 3);
     const damage = Math.max(1, raw - getEquipmentStats().defense);
     state.hp = Math.max(0, state.hp - damage);
@@ -567,6 +680,7 @@
   function finishBattle() {
     const enemyName = state.battle.name;
     state.battle = null;
+    clearBattleEndStatuses();
     state.victories += 1;
     gainExp(5);
     addLog(enemyName + "を倒した。EXP+5。");
@@ -589,7 +703,7 @@
   }
 
   function attackUnarmed() {
-    if (!state.battle) return;
+    if (!state.battle || !canPlayerAct()) return;
     state.proficiencies.unarmed += 1;
     addLog("格闘技の熟練度 +" + 1 + "。");
     const damage = 2 + Math.floor(state.proficiencies.unarmed / 4) + getEquipmentStats().attack;
@@ -602,21 +716,21 @@
   }
 
   function attackWithStone() {
-    if (!state.battle || state.stones <= 0) return;
+    if (!state.battle || state.stones <= 0 || !canPlayerAct()) return;
     state.stones -= 1;
     state.proficiencies.throwing += 1;
-    addLog("投石の熟練度 +" + 1 + "。");
+    addLog("投擲の熟練度 +" + 1 + "。");
     const chance = Math.min(0.9, 0.35 + state.proficiencies.throwing * 0.06);
     if (Math.random() < chance) {
       const damage = 3 + Math.floor(state.proficiencies.throwing / 5);
       attackEnemy(damage, "石を投げた");
     } else {
       battleMessageEl.textContent = "投げた石は敵のすぐそばに落ちた。";
-      addLog("投石は外れた。");
+      addLog("投擲は外れた。");
       enemyTurn();
     }
     if (state.battle) {
-      battleMessageEl.textContent += " 投石の熟練度：" + state.proficiencies.throwing + "。";
+      battleMessageEl.textContent += " 投擲の熟練度：" + state.proficiencies.throwing + "。";
       save();
       render();
     }
