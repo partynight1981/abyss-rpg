@@ -79,7 +79,7 @@
   const exploreButton = $("explore"), restButton = $("rest");
   const returnButton = $("return"), itemsButton = $("items");
   const itemPanel = $("item-panel"), itemList = $("item-list");
-  const itemMessage = $("item-message"), closeItemsButton = $("close-items");
+  const closeItemsButton = $("close-items");
   const actionsEl = document.querySelector(".actions");
   const fieldPanel = $("field-title").closest(".panel");
   const intermissionEl = $("intermission");
@@ -213,9 +213,10 @@
 
   function applyEnemyStatusEffects() {
     const attacks = state.battle?.statusAttacks || [];
-    for (const attack of attacks) {
-      if (Math.random() < attack.chance) applyStatusEffect(attack.id, attack.duration);
-    }
+    if (!attacks.length) return;
+    // 1回の敵行動で状態異常攻撃は最大1種類。複数の異常が同時に重なる偏りを防ぐ。
+    const attack = attacks[Math.floor(Math.random() * attacks.length)];
+    if (Math.random() < attack.chance) applyStatusEffect(attack.id, attack.duration);
   }
 
   function canPlayerAct() {
@@ -466,7 +467,7 @@
   }
 
   function useHerb() {
-    if (state.herbs <= 0 || state.hp >= MAX_HP || hasStatusEffect("incapacitated") || hasStatusEffect("death")) return;
+    if (state.herbs <= 0 || state.hp >= getEquipmentStats().maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification")) return;
     state.herbs -= 1;
     const before = state.hp;
     state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
@@ -491,7 +492,6 @@
     activeView = view;
     activeProficiency = null;
     if (view === "inventory") {
-      itemMessage.textContent = "道具を使ったり、装備を確認したりできる。結果はログに表示される。";
     }
     render();
   }
@@ -719,6 +719,10 @@
     battleStoneButton.textContent = "石を投げる（" + state.stones + "個）";
     battleStoneButton.disabled = state.stones <= 0 || hasStatusEffect("incapacitated") || hasStatusEffect("death");
     unarmedButton.disabled = hasStatusEffect("incapacitated") || hasStatusEffect("death");
+    const battleStatusEl = $("battle-status");
+    if (battleStatusEl) battleStatusEl.textContent = state.statusEffects.length
+      ? "状態：" + state.statusEffects.map(getStatusLabel).join("・")
+      : "状態：正常";
     battleReviveButton.textContent = "気付け薬を使う（" + state.revivalItems + "個）";
     battleReviveButton.disabled = !hasStatusEffect("incapacitated") || hasStatusEffect("death") || state.revivalItems <= 0;
   }
@@ -840,7 +844,11 @@
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       if (state.currentBranch === "misty") {
         // 動作確認用の一時的な強敵設定。状態異常・戦闘不能の確認後に通常値へ戻す。
-        startBattle("密林の牙獣（試験強化）", 40, [{ id: "poison", chance: 0.25, duration: 3 }], 9, 13);
+        startBattle("密林の牙獣（試験強化）", 40, [
+          { id: "poison", chance: 0.25, duration: 3 },
+          { id: "sleep", chance: 0.18, duration: 2 },
+          { id: "paralysis", chance: 0.25, duration: 3 }
+        ], 9, 13);
       } else {
         startBattle("樹海の小獣", 9);
       }
