@@ -6,6 +6,7 @@
   const initialState = {
     hp: MAX_HP, level: 1, exp: 0, herbs: 1, progress: 0,
     victories: 0, defeated: false, terminalInspected: false, battle: null,
+    revivalItems: 1, antidotes: 0, petrificationCures: 0,
     trailDiscovered: false, mistyGroveEntered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
@@ -43,6 +44,9 @@
       if (!s.equipment || typeof s.equipment !== "object") s.equipment = { weapon: null, armor: null, accessory: null };
       if (!Array.isArray(s.inventory)) s.inventory = [];
       if (!Number.isFinite(s.stones)) s.stones = 0;
+      if (!Number.isFinite(s.revivalItems)) s.revivalItems = 1;
+      if (!Number.isFinite(s.antidotes)) s.antidotes = 0;
+      if (!Number.isFinite(s.petrificationCures)) s.petrificationCures = 0;
       const defaultBaseStats = { str: 10, vit: 10, dex: 10, agi: 10, int: 10, mnd: 10, luk: 10 };
       if (!s.baseStats || typeof s.baseStats !== "object") s.baseStats = { ...defaultBaseStats };
       for (const key of Object.keys(defaultBaseStats)) {
@@ -89,6 +93,7 @@
   const battleMessageEl = $("battle-message");
   const unarmedButton = $("attack-unarmed");
   const battleStoneButton = $("attack-stone");
+  const battleReviveButton = $("battle-revive");
   const partyGadget = $("party-gadget");
   const partyNameEl = $("party-name");
   const subscreen = $("subscreen");
@@ -123,6 +128,10 @@
       ? "（残り" + effect.remainingTurns + "ターン）"
       : "";
     return definition.name + turns;
+  }
+
+  function hasStatusEffect(id) {
+    return state.statusEffects.some(effect => getStatusId(effect) === id);
   }
 
   function applyStatusEffect(id, duration) {
@@ -163,6 +172,50 @@
       return true;
     });
     if (cleared.length) addLog("戦闘が終わり、" + cleared.join("・") + "が治まった。");
+  }
+
+  function becomeIncapacitated() {
+    state.hp = 0;
+    if (!hasStatusEffect("incapacitated")) {
+      state.statusEffects.push({ id: "incapacitated", remainingTurns: null });
+      addLog("主人公は戦闘不能になった。気付け薬で復帰できる。");
+    }
+    save();
+    render();
+  }
+
+  function recoverFromIncapacitation() {
+    if (!hasStatusEffect("incapacitated") || hasStatusEffect("death") || state.revivalItems <= 0) return false;
+    state.revivalItems -= 1;
+    removeStatusEffect("incapacitated", true);
+    state.hp = Math.max(1, Math.floor(getEquipmentStats().maxHp * 0.35));
+    addLog("気付け薬を使い、主人公が戦闘に復帰した。HPが" + state.hp + "回復。");
+    save();
+    render();
+    return true;
+  }
+
+  function useAntidote() {
+    if (state.antidotes <= 0 || !hasStatusEffect("deadly_poison")) return;
+    state.antidotes -= 1;
+    removeStatusEffect("deadly_poison", true);
+    addLog("解毒薬を使い、猛毒が治った。");
+    save(); render(); itemPanel.hidden = false; renderItemPanel();
+  }
+
+  function usePetrificationCure() {
+    if (state.petrificationCures <= 0 || !hasStatusEffect("petrification")) return;
+    state.petrificationCures -= 1;
+    removeStatusEffect("petrification", true);
+    addLog("石化治療薬を使い、石化が治った。");
+    save(); render(); itemPanel.hidden = false; renderItemPanel();
+  }
+
+  function applyEnemyStatusEffects() {
+    const attacks = state.battle?.statusAttacks || [];
+    for (const attack of attacks) {
+      if (Math.random() < attack.chance) applyStatusEffect(attack.id, attack.duration);
+    }
   }
 
   function canPlayerAct() {
@@ -239,7 +292,6 @@
     state.inventory = state.inventory.filter(itemId => itemId !== id);
     const stats = getEquipmentStats();
     state.hp = Math.min(state.hp, stats.maxHp);
-    itemMessage.textContent = item.name + "を装備した。";
     addLog(item.name + "を装備した。");
     save();
     render();
@@ -252,7 +304,6 @@
     if (!id) return;
     state.equipment[slot] = null;
     if (!state.inventory.includes(id)) state.inventory.push(id);
-    itemMessage.textContent = equipmentCatalog[id]?.name + "を外した。";
     addLog(equipmentCatalog[id]?.name + "を外した。");
     save();
     render();
@@ -347,8 +398,25 @@
       useHerb,
       "HPを10回復する"
     );
-    herbButton.disabled = state.herbs <= 0 || state.hp >= stats.maxHp;
+    herbButton.disabled = state.herbs <= 0 || state.hp >= stats.maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death");
     consumableSection.append(herbButton);
+    const revivalButton = makeButton(
+      "気付け薬を使う（所持数：" + state.revivalItems + "）", "item-button",
+      () => { if (recoverFromIncapacitation()) { itemPanel.hidden = false; renderItemPanel(); } },
+      "戦闘不能から復帰する。死亡には使用できない"
+    );
+    revivalButton.disabled = state.revivalItems <= 0 || !hasStatusEffect("incapacitated") || hasStatusEffect("death");
+    consumableSection.append(revivalButton);
+    const antidoteButton = makeButton(
+      "解毒薬を使う（所持数：" + state.antidotes + "）", "item-button", useAntidote, "猛毒を治療する"
+    );
+    antidoteButton.disabled = state.antidotes <= 0 || !hasStatusEffect("deadly_poison");
+    consumableSection.append(antidoteButton);
+    const petrificationButton = makeButton(
+      "石化治療薬を使う（所持数：" + state.petrificationCures + "）", "item-button", usePetrificationCure, "石化を治療する"
+    );
+    petrificationButton.disabled = state.petrificationCures <= 0 || !hasStatusEffect("petrification");
+    consumableSection.append(petrificationButton);
     const stoneButton = makeButton(
       "石を投げる（所持数：" + state.stones + "）",
       "item-button",
@@ -398,11 +466,10 @@
   }
 
   function useHerb() {
-    if (state.herbs <= 0 || state.hp >= MAX_HP) return;
+    if (state.herbs <= 0 || state.hp >= MAX_HP || hasStatusEffect("incapacitated") || hasStatusEffect("death")) return;
     state.herbs -= 1;
     const before = state.hp;
     state.hp = Math.min(getEquipmentStats().maxHp, state.hp + 10);
-    itemMessage.textContent = "薬草を使った。HPが " + (state.hp - before) + " 回復した。";
     addLog("薬草を1個使い、HPが " + (state.hp - before) + " 回復した。");
     save();
     render();
@@ -413,7 +480,6 @@
     if (state.stones <= 0) return;
     state.stones -= 1;
     state.proficiencies.throwing += 1;
-    itemMessage.textContent = "石を投げた。投擲の熟練度が上がった。";
     addLog("石を投げた。投擲の熟練度 +" + 1 + "。");
     save();
     render();
@@ -425,7 +491,7 @@
     activeView = view;
     activeProficiency = null;
     if (view === "inventory") {
-      itemMessage.textContent = "持っている道具を使ったり、装備を確認したりできる。";
+      itemMessage.textContent = "道具を使ったり、装備を確認したりできる。結果はログに表示される。";
     }
     render();
   }
@@ -574,9 +640,9 @@
       areaNameEl.textContent = branches[state.currentBranch]?.name || "始まりの樹海";
       $("field-title").textContent = "フィールドレポート";
       exploreButton.textContent = state.defeated && !state.terminalInspected ? "端末を調べる" : "進む";
-      exploreButton.disabled = state.hp <= 0;
+      exploreButton.disabled = state.hp <= 0 || hasStatusEffect("incapacitated") || hasStatusEffect("death");
       restButton.textContent = "休息する";
-      restButton.disabled = state.hp >= getEquipmentStats().maxHp;
+      restButton.disabled = state.hp >= getEquipmentStats().maxHp || hasStatusEffect("incapacitated") || hasStatusEffect("death");
       returnButton.hidden = !state.terminalInspected;
       itemsButton.hidden = true;
       returnButton.disabled = false;
@@ -651,32 +717,30 @@
     enemyHpEl.textContent = "HP " + enemy.hp + " / " + enemy.maxHp;
     unarmedButton.textContent = "素手で攻撃";
     battleStoneButton.textContent = "石を投げる（" + state.stones + "個）";
-    battleStoneButton.disabled = state.stones <= 0;
+    battleStoneButton.disabled = state.stones <= 0 || hasStatusEffect("incapacitated") || hasStatusEffect("death");
+    unarmedButton.disabled = hasStatusEffect("incapacitated") || hasStatusEffect("death");
+    battleReviveButton.textContent = "気付け薬を使う（" + state.revivalItems + "個）";
+    battleReviveButton.disabled = !hasStatusEffect("incapacitated") || hasStatusEffect("death") || state.revivalItems <= 0;
   }
 
   function enemyTurn() {
     if (!state.battle) return;
     tickBattleStatuses();
-    if (state.hp <= 0) {
-      state.battle = null;
-      clearBattleEndStatuses();
-      addLog("状態異常のダメージで力尽きた。");
-      showIntermission("状態異常の影響で力尽き、観測端末のそばへ戻された。");
-      return;
+    if (state.hp <= 0 && !hasStatusEffect("incapacitated")) becomeIncapacitated();
+    if (hasStatusEffect("incapacitated") || hasStatusEffect("death")) {
+      save(); render(); return;
     }
     const raw = 2 + Math.floor(Math.random() * 3);
     const damage = Math.max(1, raw - getEquipmentStats().defense);
     state.hp = Math.max(0, state.hp - damage);
     addLog(state.battle.name + "の反撃！ HP-" + damage + "。");
     if (state.hp <= 0) {
-      state.battle = null;
-      clearBattleEndStatuses();
-      addLog("力尽き、観測端末のそばへ戻された。");
-      showIntermission("力尽きて観測端末へ戻された。探索中に得たものは手元に残っている。");
+      becomeIncapacitated();
+      battleMessageEl.textContent = "主人公は戦闘不能になった。気付け薬を使えば復帰できる。";
       return;
     }
-    save();
-    render();
+    applyEnemyStatusEffects();
+    save(); render();
   }
 
   function finishBattle() {
@@ -740,6 +804,12 @@
 
   unarmedButton.addEventListener("click", attackUnarmed);
   battleStoneButton.addEventListener("click", attackWithStone);
+  battleReviveButton.addEventListener("click", () => {
+    if (recoverFromIncapacitation() && state.battle) {
+      battleMessageEl.textContent = "気付け薬で復帰した。戦闘を続けよう。";
+      enemyTurn();
+    }
+  });
 
   function exploreForward() {
     if (state.hp <= 0) return;
