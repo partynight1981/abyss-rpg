@@ -158,3 +158,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .party-area { grid-template-columns: minmax(0, 1fr) auto; }
   .party-roster { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 }
+
+
+/* Review: compact navigation and proficiency drill-down */
+.quick-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.detail-link { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; margin-top: 6px; text-align: left; }
