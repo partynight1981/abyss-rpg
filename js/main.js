@@ -485,16 +485,6 @@
       consumableSection.append(petrificationButton);
       consumableCount++;
     }
-    if (state.stones > 0) {
-      const stoneButton = makeButton(
-        "石を投げる（所持数：" + state.stones + "）",
-        "item-button",
-        throwStone,
-        "石を1個消費して投げる。投擲の熟練度が上がる"
-      );
-      consumableSection.append(stoneButton);
-      consumableCount++;
-    }
     if (consumableCount === 0) {
       const empty = document.createElement("p");
       empty.textContent = "消耗品を持っていない。";
@@ -635,17 +625,6 @@
     save();
     render();
     itemPanel.hidden = false;
-  }
-
-  function throwStone() {
-    if (state.stones <= 0) return;
-    state.stones -= 1;
-    state.proficiencies.throwing += 1;
-    addLog("石を投げた。投擲の熟練度 +" + 1 + "。");
-    save();
-    render();
-    itemPanel.hidden = false;
-    renderItemPanel();
   }
 
   function openView(view) {
@@ -1114,16 +1093,18 @@
     enemy.hp = Math.max(0, enemy.hp - damage);
     battleMessageEl.textContent = actionName + "！ " + enemy.name + "に" + damage + "ダメージ。";
     addLog(actionName + "。敵に" + damage + "ダメージ。");
-    if (typeof onHit === "function") onHit(enemy);
     if (enemy.hp <= 0) {
       finishBattle();
       return;
     }
+    if (typeof onHit === "function") onHit(enemy);
     enemyTurn();
   }
 
   function releaseMushroomSpores(enemy) {
-    if (!enemy.contactSpores || Math.random() >= 0.35) return;
+    // 胞子キノコを倒し切った攻撃では胞子を浴びない。
+    // 生き残った場合のみ反撃的に胞子を放つ。
+    if (!enemy.contactSpores || enemy.hp <= 0 || Math.random() >= 0.35) return;
     const effects = [
       { id: "poison", duration: 2 },
       { id: "paralysis", duration: 2 },
@@ -1277,9 +1258,13 @@
       addLog("薬草を " + found + " 個採取した。");
     } else if (state.currentBranch === "misty" && roll < 0.48) {
       const found = 1 + Math.floor(Math.random() * 2);
-      state.stones += found;
-      messageEl.textContent = "足元に投げやすい大きさの石が転がっている。いくつか拾った。";
-      addLog("石を " + found + " 個拾った。");
+      const actual = Math.min(found, Math.max(0, 20 - state.stones));
+      state.stones += actual;
+      messageEl.textContent = actual > 0
+        ? "足元に投げやすい大きさの石が転がっている。いくつか拾った。"
+        : "石を見つけたが、これ以上は持てそうにない。";
+      if (actual > 0) addLog("石を " + actual + " 個拾った。（所持上限20個）");
+      else addLog("石は見つかったが、所持上限のため拾えなかった。");
     } else if (roll < (state.currentBranch === "misty" ? 0.73 : 0.63)) {
       if (state.currentBranch === "misty") {
         // 密林の牙獣は探索テスト用に弱めの設定。
