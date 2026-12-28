@@ -1269,9 +1269,10 @@
       startBattle("胞子キノコ", 8, [], 0, 0, { contactSpores: true });
       return;
     } else if (state.currentBranch === "spore" && roll < 0.58) {
-      startBattle("洞窟ヒル", 15, [
-        { id: "poison", chance: 0.24, duration: 3 },
-        { id: "paralysis", chance: 0.18, duration: 2 }
+      // 状態異常の動作確認をしやすくするため、洞窟ヒルは数ターン戦える耐久力と発症率に調整。
+      startBattle("洞窟ヒル", 24, [
+        { id: "poison", chance: 0.45, duration: 3 },
+        { id: "paralysis", chance: 0.4, duration: 2 }
       ], 2, 3);
       return;
     } else if (roll < 0.28) {
