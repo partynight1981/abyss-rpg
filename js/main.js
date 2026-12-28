@@ -485,29 +485,35 @@
       consumableSection.append(petrificationButton);
       consumableCount++;
     }
-    if (state.poisonHerbs > 0) {
-      const medicineButton = makeButton(
-        "毒消し薬を使う（所持数：" + state.poisonHerbs + "）", "item-button",
-        () => useMedicineFromInventory("poison"), "毒を治療する"
-      );
-      medicineButton.disabled = !hasStatusEffect("poison") || hasStatusEffect("incapacitated") || hasStatusEffect("death");
-      consumableSection.append(medicineButton);
-      consumableCount++;
-    }
-    if (state.paralysisMedicine > 0) {
-      const medicineButton = makeButton(
-        "麻痺回復薬を使う（所持数：" + state.paralysisMedicine + "）", "item-button",
-        () => useMedicineFromInventory("paralysis"), "麻痺を治療する"
-      );
-      medicineButton.disabled = !hasStatusEffect("paralysis") || hasStatusEffect("incapacitated") || hasStatusEffect("death");
-      consumableSection.append(medicineButton);
-      consumableCount++;
-    }
     if (consumableCount === 0) {
       const empty = document.createElement("p");
       empty.textContent = "消耗品を持っていない。";
       consumableSection.append(empty);
     }
+    const craftedSection = document.createElement("section");
+    craftedSection.className = "item-section";
+    const craftedTitle = document.createElement("h4");
+    craftedTitle.textContent = "調合品";
+    craftedSection.append(craftedTitle);
+    const craftedItems = [
+      ["毒消し薬", state.poisonHerbs],
+      ["麻痺回復薬", state.paralysisMedicine]
+    ];
+    let craftedCount = 0;
+    for (const [name, count] of craftedItems) {
+      if (count <= 0) continue;
+      const row = document.createElement("p");
+      row.className = "equipment-slot";
+      row.textContent = name + " × " + count;
+      craftedSection.append(row);
+      craftedCount++;
+    }
+    if (!craftedCount) {
+      const empty = document.createElement("p");
+      empty.textContent = "調合品を持っていない。";
+      craftedSection.append(empty);
+    }
+
     const materialSection = document.createElement("section");
     materialSection.className = "item-section";
     const materialTitle = document.createElement("h4");
@@ -595,6 +601,7 @@
     }
     itemList.append(equipmentSection);
     itemList.append(consumableSection);
+    itemList.append(craftedSection);
     itemList.append(materialSection);
     itemList.append(recipeSection);
   }
@@ -1006,11 +1013,11 @@
         availableItems++;
       }
       if (state.poisonHerbs > 0) {
-        addBattleChoice("毒消し草（" + state.poisonHerbs + "個）", "毒を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("poison") || incapacitated || dead, () => useBattleMedicine("poison"));
+        addBattleChoice("毒消し薬（" + state.poisonHerbs + "個）", "調合品：毒を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("poison") || incapacitated || dead, () => useBattleMedicine("poison"));
         availableItems++;
       }
       if (state.paralysisMedicine > 0) {
-        addBattleChoice("麻痺回復薬（" + state.paralysisMedicine + "個）", "麻痺を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("paralysis") || incapacitated || dead, () => useBattleMedicine("paralysis"));
+        addBattleChoice("麻痺回復薬（" + state.paralysisMedicine + "個）", "調合品：麻痺を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("paralysis") || incapacitated || dead, () => useBattleMedicine("paralysis"));
         availableItems++;
       }
       if (availableItems === 0) {
