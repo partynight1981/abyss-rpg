@@ -485,6 +485,24 @@
       consumableSection.append(petrificationButton);
       consumableCount++;
     }
+    if (state.poisonHerbs > 0) {
+      const medicineButton = makeButton(
+        "毒消し薬を使う（所持数：" + state.poisonHerbs + "）", "item-button",
+        () => useMedicineFromInventory("poison"), "毒を治療する"
+      );
+      medicineButton.disabled = !hasStatusEffect("poison") || hasStatusEffect("incapacitated") || hasStatusEffect("death");
+      consumableSection.append(medicineButton);
+      consumableCount++;
+    }
+    if (state.paralysisMedicine > 0) {
+      const medicineButton = makeButton(
+        "麻痺回復薬を使う（所持数：" + state.paralysisMedicine + "）", "item-button",
+        () => useMedicineFromInventory("paralysis"), "麻痺を治療する"
+      );
+      medicineButton.disabled = !hasStatusEffect("paralysis") || hasStatusEffect("incapacitated") || hasStatusEffect("death");
+      consumableSection.append(medicineButton);
+      consumableCount++;
+    }
     if (consumableCount === 0) {
       const empty = document.createElement("p");
       empty.textContent = "消耗品を持っていない。";
@@ -525,7 +543,7 @@
       recipeSection.append(note);
     } else {
       const recipes = [
-        { name: "毒消し草", herb: "poisonHerbs", material: "poisonSpores", label: "毒の胞子", output: "poisonHerbs", description: "薬草×1 + 毒の胞子×1" },
+        { name: "毒消し薬", material: "poisonSpores", label: "毒の胞子", output: "poisonHerbs", description: "薬草×1 + 毒の胞子×1" },
         { name: "麻痺回復薬", herb: "paralysisMedicine", material: "leechFluid", label: "ヒルの体液", output: "paralysisMedicine", description: "薬草×1 + ヒルの体液×1" }
       ];
       for (const recipe of recipes) {
@@ -537,27 +555,6 @@
         button.disabled = state.herbs < 1 || state[recipe.material] < 1;
         recipeSection.append(button);
       }
-    }
-
-    const craftedSection = document.createElement("section");
-    craftedSection.className = "item-section";
-    const craftedTitle = document.createElement("h4");
-    craftedTitle.textContent = "調合品";
-    craftedSection.append(craftedTitle);
-    const crafted = [["毒消し草", state.poisonHerbs], ["麻痺回復薬", state.paralysisMedicine]];
-    let craftedCount = 0;
-    for (const [name, count] of crafted) {
-      if (count <= 0) continue;
-      const row = document.createElement("p");
-      row.className = "equipment-slot";
-      row.textContent = name + " × " + count;
-      craftedSection.append(row);
-      craftedCount++;
-    }
-    if (!craftedCount) {
-      const empty = document.createElement("p");
-      empty.textContent = "調合品を持っていない。";
-      craftedSection.append(empty);
     }
 
     const equipmentSection = document.createElement("section");
@@ -600,7 +597,6 @@
     itemList.append(consumableSection);
     itemList.append(materialSection);
     itemList.append(recipeSection);
-    itemList.append(craftedSection);
   }
 
   function craftMedicine(recipe) {
@@ -610,6 +606,26 @@
     state[recipe.output] += 1;
     state.companion.proficiencies.alchemy += 1;
     addLog("薬師見習いが" + recipe.name + "を1個調合した。調合の熟練度 +" + 1 + "。");
+    save();
+    render();
+    itemPanel.hidden = false;
+    renderItemPanel();
+  }
+
+  function useMedicineFromInventory(type) {
+    if (state.battle || !state.companionJoined) return;
+    const itemKey = type === "poison" ? "poisonHerbs" : "paralysisMedicine";
+    const statusName = type === "poison" ? "毒" : "麻痺";
+    if (state[itemKey] <= 0 || !hasStatusEffect(type) ||
+        hasStatusEffect("incapacitated") || hasStatusEffect("death")) return;
+    state[itemKey] -= 1;
+    removeStatusEffect(type, true);
+    const recovery = 4 + Math.floor(state.companion.proficiencies.medicineUse / 3);
+    const before = state.hp;
+    state.hp = Math.min(getEquipmentStats().maxHp, state.hp + recovery);
+    const healed = state.hp - before;
+    state.companion.proficiencies.medicineUse += 1;
+    addLog("薬師見習いが" + statusName + "回復薬を使った。状態異常が治り、HPが" + healed + "回復した。");
     save();
     render();
     itemPanel.hidden = false;
