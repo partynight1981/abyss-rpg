@@ -9,6 +9,7 @@
     companionJoined: false,
     companion: { hp: 22, maxHp: 22, level: 1, proficiencies: { throwing: 0, medicineUse: 0, alchemy: 0 } },
     revivalItems: 1, antidotes: 0, petrificationCures: 0,
+    poisonSpores: 0, leechFluid: 0,
     trailDiscovered: false, mistyGroveEntered: false, sporeCaveDiscovered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
@@ -58,6 +59,8 @@
       if (!Number.isFinite(s.revivalItems)) s.revivalItems = 1;
       if (!Number.isFinite(s.antidotes)) s.antidotes = 0;
       if (!Number.isFinite(s.petrificationCures)) s.petrificationCures = 0;
+      if (!Number.isFinite(s.poisonSpores)) s.poisonSpores = 0;
+      if (!Number.isFinite(s.leechFluid)) s.leechFluid = 0;
       const defaultBaseStats = { str: 10, vit: 10, dex: 10, agi: 10, int: 10, mnd: 10, luk: 10 };
       if (!s.baseStats || typeof s.baseStats !== "object") s.baseStats = { ...defaultBaseStats };
       for (const key of Object.keys(defaultBaseStats)) {
@@ -494,6 +497,30 @@
       empty.textContent = "消耗品を持っていない。";
       consumableSection.append(empty);
     }
+    const materialSection = document.createElement("section");
+    materialSection.className = "item-section";
+    const materialTitle = document.createElement("h4");
+    materialTitle.textContent = "調合素材";
+    materialSection.append(materialTitle);
+    const materials = [
+      ["毒の胞子", state.poisonSpores, "胞子キノコから入手"],
+      ["ヒルの体液", state.leechFluid, "洞窟ヒルから入手"]
+    ];
+    let materialCount = 0;
+    for (const [name, count, source] of materials) {
+      if (count <= 0) continue;
+      const row = document.createElement("p");
+      row.className = "equipment-slot";
+      row.textContent = name + " × " + count + "（" + source + "）";
+      materialSection.append(row);
+      materialCount++;
+    }
+    if (!materialCount) {
+      const empty = document.createElement("p");
+      empty.textContent = "調合素材を持っていない。";
+      materialSection.append(empty);
+    }
+
     const equipmentSection = document.createElement("section");
     equipmentSection.className = "item-section";
     const equipmentTitle = document.createElement("h4");
@@ -532,6 +559,7 @@
     }
     itemList.append(equipmentSection);
     itemList.append(consumableSection);
+    itemList.append(materialSection);
   }
 
   function useHerb() {
@@ -967,12 +995,21 @@
 
   function finishBattle() {
     const enemyName = state.battle.name;
+    let dropMessage = "";
+    if (enemyName === "胞子キノコ") {
+      state.poisonSpores += 1;
+      dropMessage = "毒の胞子を1個手に入れた。";
+    } else if (enemyName === "洞窟ヒル") {
+      state.leechFluid += 1;
+      dropMessage = "ヒルの体液を1個手に入れた。";
+    }
     state.battle = null;
     clearBattleEndStatuses();
     state.victories += 1;
     gainExp(5);
     addLog(enemyName + "を倒した。EXP+5。");
-    messageEl.textContent = enemyName + "を撃退した。探索を続けよう。";
+    if (dropMessage) addLog(dropMessage);
+    messageEl.textContent = enemyName + "を撃退した。探索を続けよう。" + (dropMessage ? "\n" + dropMessage : "");
     save();
     render();
   }
