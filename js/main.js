@@ -980,6 +980,14 @@
       const healAmount = 8 + Math.floor(state.companion.proficiencies.medicineUse / 3);
       addBattleChoice("薬師の手当て", "主人公のHPを最大" + healAmount + "回復。薬品利用の熟練度が上がる",
         unable || state.hp >= getEquipmentStats().maxHp, useCompanionCare);
+      if (state.poisonHerbs > 0) {
+        addBattleChoice("毒消し薬を使う（" + state.poisonHerbs + "個）", "主人公の毒を治療し、薬品利用に応じてHPも回復",
+          unable || !hasStatusEffect("poison"), () => useCompanionMedicine("poison"));
+      }
+      if (state.paralysisMedicine > 0) {
+        addBattleChoice("麻痺回復薬を使う（" + state.paralysisMedicine + "個）", "主人公の麻痺を治療し、薬品利用に応じてHPも回復",
+          unable || !hasStatusEffect("paralysis"), () => useCompanionMedicine("paralysis"));
+      }
       if (state.stones > 0) {
         addBattleChoice("石を投げる（" + state.stones + "個）", "薬師見習いも投擲できる", unable, attackWithCompanionStone);
       }
@@ -1012,14 +1020,6 @@
         addBattleChoice("石化治療薬（" + state.petrificationCures + "個）", "石化を治療する", !petrified || incapacitated || dead, () => useBattleCure("petrification"));
         availableItems++;
       }
-      if (state.poisonHerbs > 0) {
-        addBattleChoice("毒消し薬（" + state.poisonHerbs + "個）", "調合品：毒を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("poison") || incapacitated || dead, () => useBattleMedicine("poison"));
-        availableItems++;
-      }
-      if (state.paralysisMedicine > 0) {
-        addBattleChoice("麻痺回復薬（" + state.paralysisMedicine + "個）", "調合品：麻痺を治療し、薬品利用に応じてHPも回復", !hasStatusEffect("paralysis") || incapacitated || dead, () => useBattleMedicine("paralysis"));
-        availableItems++;
-      }
       if (availableItems === 0) {
         addBattleChoice("使える道具を持っていない", "", true);
       }
@@ -1043,12 +1043,12 @@
     enemyTurn();
   }
 
-  function useBattleMedicine(type) {
+  function useCompanionMedicine(type) {
     if (!state.battle || !state.companionJoined) return;
     const itemKey = type === "poison" ? "poisonHerbs" : "paralysisMedicine";
     const statusName = type === "poison" ? "毒" : "麻痺";
     if (state[itemKey] <= 0 || !hasStatusEffect(type) ||
-        hasStatusEffect("incapacitated") || hasStatusEffect("death")) return;
+        hasStatusEffect("incapacitated") || hasStatusEffect("death") || hasStatusEffect("petrification")) return;
     state[itemKey] -= 1;
     removeStatusEffect(type, true);
     const skill = state.companion.proficiencies.medicineUse;
@@ -1058,8 +1058,8 @@
     const healed = state.hp - before;
     state.companion.proficiencies.medicineUse += 1;
     battleChoiceMode = "main";
-    battleMessageEl.textContent = "薬師見習いが" + statusName + "回復薬を使った。状態異常が治り、HPが" + healed + "回復した。";
-    addLog(statusName + "回復薬を1個使用。薬品利用の熟練度 +" + 1 + "。");
+    battleMessageEl.textContent = "薬師見習いが主人公に" + statusName + "回復薬を使った。状態異常が治り、HPが" + healed + "回復した。";
+    addLog("薬師見習いが" + statusName + "回復薬を1個使用。薬品利用の熟練度 +1。");
     save();
     render();
     enemyTurn();
