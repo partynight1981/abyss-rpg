@@ -10,6 +10,7 @@
     companion: { hp: 22, maxHp: 22, level: 1, proficiencies: { throwing: 0, medicineUse: 0, alchemy: 0 } },
     revivalItems: 1, antidotes: 0, petrificationCures: 0,
     poisonSpores: 0, leechFluid: 0,
+    poisonHerbs: 0, paralysisMedicine: 0,
     trailDiscovered: false, mistyGroveEntered: false, sporeCaveDiscovered: false,
     screenMode: "field", currentBranch: "start",
     discoveredBranches: ["start"], explorationDistance: 0,
@@ -61,6 +62,8 @@
       if (!Number.isFinite(s.petrificationCures)) s.petrificationCures = 0;
       if (!Number.isFinite(s.poisonSpores)) s.poisonSpores = 0;
       if (!Number.isFinite(s.leechFluid)) s.leechFluid = 0;
+      if (!Number.isFinite(s.poisonHerbs)) s.poisonHerbs = 0;
+      if (!Number.isFinite(s.paralysisMedicine)) s.paralysisMedicine = 0;
       const defaultBaseStats = { str: 10, vit: 10, dex: 10, agi: 10, int: 10, mnd: 10, luk: 10 };
       if (!s.baseStats || typeof s.baseStats !== "object") s.baseStats = { ...defaultBaseStats };
       for (const key of Object.keys(defaultBaseStats)) {
@@ -521,6 +524,52 @@
       materialSection.append(empty);
     }
 
+    const recipeSection = document.createElement("section");
+    recipeSection.className = "item-section";
+    const recipeTitle = document.createElement("h4");
+    recipeTitle.textContent = "調合";
+    recipeSection.append(recipeTitle);
+    if (!state.companionJoined) {
+      const note = document.createElement("p");
+      note.textContent = "調合できる仲間がいない。";
+      recipeSection.append(note);
+    } else {
+      const recipes = [
+        { name: "毒消し草", herb: "poisonHerbs", material: "poisonSpores", label: "毒の胞子", output: "poisonHerbs", description: "薬草×1 + 毒の胞子×1" },
+        { name: "麻痺回復薬", herb: "paralysisMedicine", material: "leechFluid", label: "ヒルの体液", output: "paralysisMedicine", description: "薬草×1 + ヒルの体液×1" }
+      ];
+      for (const recipe of recipes) {
+        const button = makeButton(
+          recipe.name + "を調合する", "item-button",
+          () => craftMedicine(recipe),
+          recipe.description
+        );
+        button.disabled = state.herbs < 1 || state[recipe.material] < 1;
+        recipeSection.append(button);
+      }
+    }
+
+    const craftedSection = document.createElement("section");
+    craftedSection.className = "item-section";
+    const craftedTitle = document.createElement("h4");
+    craftedTitle.textContent = "調合品";
+    craftedSection.append(craftedTitle);
+    const crafted = [["毒消し草", state.poisonHerbs], ["麻痺回復薬", state.paralysisMedicine]];
+    let craftedCount = 0;
+    for (const [name, count] of crafted) {
+      if (count <= 0) continue;
+      const row = document.createElement("p");
+      row.className = "equipment-slot";
+      row.textContent = name + " × " + count;
+      craftedSection.append(row);
+      craftedCount++;
+    }
+    if (!craftedCount) {
+      const empty = document.createElement("p");
+      empty.textContent = "調合品を持っていない。";
+      craftedSection.append(empty);
+    }
+
     const equipmentSection = document.createElement("section");
     equipmentSection.className = "item-section";
     const equipmentTitle = document.createElement("h4");
@@ -560,6 +609,21 @@
     itemList.append(equipmentSection);
     itemList.append(consumableSection);
     itemList.append(materialSection);
+    itemList.append(recipeSection);
+    itemList.append(craftedSection);
+  }
+
+  function craftMedicine(recipe) {
+    if (!state.companionJoined || state.herbs < 1 || state[recipe.material] < 1) return;
+    state.herbs -= 1;
+    state[recipe.material] -= 1;
+    state[recipe.output] += 1;
+    state.companion.proficiencies.alchemy += 1;
+    addLog("薬師見習いが" + recipe.name + "を1個調合した。調合の熟練度 +" + 1 + "。");
+    save();
+    render();
+    itemPanel.hidden = false;
+    renderItemPanel();
   }
 
   function useHerb() {
